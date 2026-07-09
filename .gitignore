@@ -1,12 +1,29 @@
+# Visual Studio
+.vs/
 bin/
 obj/
-.vs/
 packages/
 
+# User files
 *.user
 *.suo
 *.cache
 
+# Temporary uploads
 Uploads/Temp/
 
+# Uploaded documents
+Uploads/Tasks/
+
+# Logs
+*.log
+
+# Database
+*.mdf
+*.ldf
+
+# NuGet
+*.nupkg
+
+# Node
 node_modules/
