@@ -79,12 +79,20 @@
                     CssClass="btn btn-outline-secondary btn-sm"
                     OnClick="btnReset_Click" />
             </div>
+           
 
         </div>
     </div>
 </div>
+    <asp:Panel ID="pnlNoProjects" runat="server" Visible="false" CssClass="text-center py-5">
+    <i class="bi bi-folder-x display-4 text-muted"></i>
+    <h5 class="mt-3 text-muted">No Projects Assigned</h5>
+    <p class="text-muted">
+        You don't have any projects assigned yet.
+    </p>
+</asp:Panel>
 
-<div class="row" id="projectCards" runat="server"></div>
+
 
 <asp:Repeater ID="rptProjects" runat="server">
 
@@ -164,5 +172,6 @@
     </FooterTemplate>
 
 </asp:Repeater>
+
 
 </asp:Content>

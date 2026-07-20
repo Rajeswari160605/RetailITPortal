@@ -98,6 +98,9 @@
             <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabTimeLogs">
                 <i class="fas fa-clock me-1"></i>Time Logs</a></li>
         </ul>
+        <div style="display:none">
+    <asp:Label ID="lblTestTab" runat="server" />
+</div>
 
         <div class="tab-content border border-top-0 rounded-bottom bg-white p-3">
 
@@ -110,8 +113,24 @@
                     CssClass="table table-sm table-hover" GridLines="None"
                     EmptyDataText="<div class='empty-state py-3'><i class='fas fa-check'></i><p>No bugs logged.</p></div>">
                     <Columns>
-                        <asp:BoundField DataField="BugNumber" HeaderText="Bug #" />
-                        <asp:BoundField DataField="BugTitle"  HeaderText="Title" />
+                        <asp:TemplateField HeaderText="Bug #">
+    <ItemTemplate>
+        <a href='../Tasks/TaskDetail.aspx?id=<%# Eval("TaskID") %>'
+           class="fw-semibold text-decoration-none"
+           title="Open Task">
+            <%# Eval("BugNumber") %>
+        </a>
+    </ItemTemplate>
+</asp:TemplateField>
+                      <asp:TemplateField HeaderText="Title">
+    <ItemTemplate>
+        <a href='../Tasks/TaskDetail.aspx?id=<%# Eval("TaskID") %>'
+           class="text-decoration-none text-dark"
+           title="Open Task">
+            <%# Eval("BugTitle") %>
+        </a>
+    </ItemTemplate>
+</asp:TemplateField>
                         <asp:TemplateField HeaderText="Severity">
                             <ItemTemplate>
                                 <span class="priority-badge bg-<%# RetailITPortal.App_Code.Utilities.GetPriorityBadge(Eval("Severity").ToString()) %> text-white">
@@ -125,6 +144,14 @@
                         <asp:TemplateField HeaderText="Reported">
                             <ItemTemplate><small><%# RetailITPortal.App_Code.Utilities.FormatDate(Eval("ReportedOn")) %></small></ItemTemplate>
                         </asp:TemplateField>
+                        <asp:TemplateField HeaderText="Action">
+    <ItemTemplate>
+        <a href='../Tasks/TaskDetail.aspx?id=<%# Eval("TaskID") %>'
+           class="btn btn-sm btn-outline-primary">
+            <i class="fas fa-edit me-1"></i>Update Status
+        </a>
+    </ItemTemplate>
+</asp:TemplateField>
                     </Columns>
                 </asp:GridView>
             </div>
@@ -293,6 +320,11 @@
         </div>
     </div>
 </div>
+
+     
+     
+
+
     <script>
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -334,9 +366,75 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
     });
+    // ==========================================
+    // OPEN REQUESTED TAB
+    // ==========================================
+
+    var activeTab = '<%= ViewState["ActiveTab"] ?? "" %>';
+
+
+    if (activeTab === "comments") {
+
+        var commentsTab =
+            document.querySelector('#crTabs a[href="#tabComments"]');
+
+        new bootstrap.Tab(commentsTab).show();
+
+        setTimeout(function () {
+
+            document.getElementById("tabComments")
+                .scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+
+        }, 300);
+
+    }
+    else if (activeTab === "timelogs") {
+
+        var timeLogsTab =
+            document.querySelector('#crTabs a[href="#tabTimeLogs"]');
+
+        new bootstrap.Tab(timeLogsTab).show();
+
+        setTimeout(function () {
+
+            document.getElementById("tabTimeLogs")
+                .scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+
+        }, 300);
+
+    }
+    else if (activeTab === "bugs") {
+
+        var bugsTab =
+            document.querySelector('#crTabs a[href="#tabBugs"]');
+
+        new bootstrap.Tab(bugsTab).show();
+
+        setTimeout(function () {
+
+            document.getElementById("tabBugs")
+                .scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+
+        }, 300);
+
+    }
+
 
 });
 
-</script>
+        
+    
+        
+
+    </script>
 
 </asp:Content>

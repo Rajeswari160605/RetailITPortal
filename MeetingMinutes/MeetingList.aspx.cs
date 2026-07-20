@@ -1,4 +1,3 @@
-
 using System;
 using System.Data;
 using System.Web.UI;
@@ -93,11 +92,12 @@ SELECT
         WHERE MeetingID = m.MeetingID
     ) AS AttendeesCount,
 
-    (
-        SELECT COUNT(*)
-        FROM MeetingActionItems
-        WHERE MeetingID = m.MeetingID
-    ) AS ActionItemsCount
+   (
+    SELECT COUNT(*)
+    FROM MeetingActionItems
+    WHERE MeetingID = m.MeetingID
+      AND Status <> 'Completed'
+) AS ActionItemsCount
 
 FROM Meetings m
 

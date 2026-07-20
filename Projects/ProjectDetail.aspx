@@ -375,6 +375,65 @@
         </asp:GridView>
 
     </div>
+        <!-- ========================================== -->
+<!-- PROJECT DOCUMENTS -->
+<!-- ========================================== -->
+
+<div class="card shadow-sm mt-4">
+
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-paperclip"></i>
+            Project Documents
+        </h5>
+    </div>
+
+    <div class="card-body">
+
+        <asp:GridView
+    ID="gvProjectDocuments"
+    runat="server"
+    AutoGenerateColumns="false"
+    CssClass="table table-bordered table-hover"
+    EmptyDataText="No Documents Available"
+    OnRowCommand="gvProjectDocuments_RowCommand">
+            <Columns>
+
+                <asp:BoundField
+                    DataField="OriginalFileName"
+                    HeaderText="File Name" />
+
+                <asp:BoundField
+                    DataField="UploadedOn"
+                    HeaderText="Uploaded On"
+                    DataFormatString="{0:dd-MMM-yyyy HH:mm}" />
+
+                <asp:TemplateField HeaderText="Action">
+    <ItemTemplate>
+
+       
+
+        <asp:LinkButton
+            ID="btnDownload"
+            runat="server"
+            CssClass="btn btn-success btn-sm"
+            CommandName="Download"
+            CommandArgument='<%# Eval("DocumentID") %>'>
+
+            <i class="fas fa-download"></i> Download
+
+        </asp:LinkButton>
+
+    </ItemTemplate>
+</asp:TemplateField>
+
+            </Columns>
+
+        </asp:GridView>
+
+    </div>
+
+</div>
 
 </div>
 </div>

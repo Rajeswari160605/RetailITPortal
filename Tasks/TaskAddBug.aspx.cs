@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Threading.Tasks;
 using System.Web.UI;
 
 public partial class Projects_AddBug : Page
@@ -134,25 +135,27 @@ public partial class Projects_AddBug : Page
 
             string sql = @"
 
-            INSERT INTO TaskBugs
-            (
-                TaskID,
-                BugTitle,
-                Description,
-                Priority,
-                Status,
-                ReportedBy,
-                AssignedTo,
-                CreatedOn,
-                IsActive
-            )
+           INSERT INTO TaskBugs
+(
+    TaskID,
+    BugTaskID,
+    BugTitle,
+    Description,
+    Priority,
+    Status,
+    ReportedBy,
+    AssignedTo,
+    CreatedOn,
+    IsActive
+)
 
             OUTPUT INSERTED.BugID
 
             VALUES
-            (
-                @TaskID,
-                @Title,
+(
+    @TaskID,
+    @BugTaskID,
+    @Title,
                 @Desc,
                 @Priority,
                 'Open',
@@ -169,6 +172,7 @@ public partial class Projects_AddBug : Page
                 "@TaskID",
                 _taskID));
 
+           
             p.Add(DatabaseHelper.Param(
                 "@Title",
                 txtTitle.Text.Trim()));

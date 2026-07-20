@@ -7,7 +7,7 @@ using System.Web.UI.WebControls;
 
 public partial class MeetingMinutes_MeetingDetail : Page
 {
-    private int _meetingId;
+    protected int _meetingId;
 
     protected void Page_Load(object sender, EventArgs e)
     {

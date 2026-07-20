@@ -97,6 +97,7 @@ AND ws.IsFinal = 0
             new List<SqlParameter> { DatabaseHelper.Param("@uid", userId) });
         gvMyTasks.DataSource = tasks;
         gvMyTasks.DataBind();
+        LoadTeamWork(userId);
 
         // ── Recent CRs grid ───────────────────────────────────────
         var crQuery = AuthHelper.IsProjectManager(Session)
@@ -120,8 +121,10 @@ AND ws.IsFinal = 0
         string meetingQuery = isAdmin
  ? @"
 SELECT TOP 6 m.MeetingID, m.MeetingNumber, m.MeetingTitle, m.MeetingDate,
-       (SELECT COUNT(*) FROM MeetingActionItems
-        WHERE MeetingID=m.MeetingID AND Status='Open') AS OpenActions
+      (SELECT COUNT(*)
+ FROM MeetingActionItems
+ WHERE MeetingID = m.MeetingID
+ AND Status <> 'Completed') AS OpenActions
 FROM Meetings m
 JOIN WorkflowStages ws ON m.CurrentStageID = ws.StageID
 WHERE m.IsActive=1
@@ -129,14 +132,32 @@ AND ws.IsFinal=0
 ORDER BY m.MeetingDate DESC"
  : @"
 SELECT TOP 6 m.MeetingID, m.MeetingNumber, m.MeetingTitle, m.MeetingDate,
-       (SELECT COUNT(*) FROM MeetingActionItems
-        WHERE MeetingID=m.MeetingID AND Status='Open') AS OpenActions
+      (SELECT COUNT(*)
+ FROM MeetingActionItems
+ WHERE MeetingID = m.MeetingID
+ AND Status <> 'Completed') AS OpenActions
 FROM Meetings m
 JOIN WorkflowStages ws ON m.CurrentStageID = ws.StageID
 WHERE m.IsActive=1
 AND ws.IsFinal=0
-AND (m.OrganizedBy=@uid OR m.CreatedBy=@uid)
-ORDER BY m.MeetingDate DESC";
+AND
+(
+    m.OrganizedBy = @uid
+
+    OR
+
+    m.CreatedBy = @uid
+
+    OR
+
+    EXISTS
+    (
+        SELECT 1
+        FROM MeetingAttendees ma
+        WHERE ma.MeetingID = m.MeetingID
+        AND ma.UserID = @uid
+    )
+)ORDER BY m.MeetingDate DESC";
 
         var meetings = DatabaseHelper.ExecuteDataTable(
             meetingQuery,
@@ -151,22 +172,60 @@ ORDER BY m.MeetingDate DESC";
 
         // ── Discussions ───────────────────────────────────────────
         string discussionQuery = isAdmin
- ? @"
-SELECT TOP 6 d.DiscussionID, d.DiscNumber, d.DiscTitle, d.Category,
-       ws.StageName, ws.StageColor
+        ? @"
+SELECT TOP 6
+    d.DiscussionID,
+    d.DiscNumber,
+    d.DiscTitle,
+    d.Category,
+    d.CreatedOn,
+    ws.StageName,
+    ws.StageColor
 FROM Discussions d
-JOIN WorkflowStages ws ON d.CurrentStageID=ws.StageID
-WHERE d.IsActive=1
-AND ws.IsFinal=0
+JOIN WorkflowStages ws
+    ON d.CurrentStageID = ws.StageID
+WHERE d.IsActive = 1
+AND ws.IsFinal = 0
 ORDER BY d.CreatedOn DESC"
- : @"
-SELECT TOP 6 d.DiscussionID, d.DiscNumber, d.DiscTitle, d.Category,
-       ws.StageName, ws.StageColor
+
+        : @"
+SELECT TOP 6
+    d.DiscussionID,
+    d.DiscNumber,
+    d.DiscTitle,
+    d.Category,
+ d.CreatedOn,
+    ws.StageName,
+    ws.StageColor
 FROM Discussions d
-JOIN WorkflowStages ws ON d.CurrentStageID=ws.StageID
-WHERE d.IsActive=1
-AND ws.IsFinal=0
-AND d.CreatedBy=@uid
+JOIN WorkflowStages ws
+    ON d.CurrentStageID = ws.StageID
+WHERE d.IsActive = 1
+AND ws.IsFinal = 0
+AND
+(
+    d.CreatedBy = @uid
+
+    OR
+
+    EXISTS
+    (
+        SELECT 1
+        FROM DiscussionParticipants dp
+        WHERE dp.DiscussionID = d.DiscussionID
+        AND dp.UserID = @uid
+    )
+
+    OR
+
+    EXISTS
+    (
+        SELECT 1
+        FROM DiscussionReplies dr
+        WHERE dr.DiscussionID = d.DiscussionID
+        AND dr.RepliedByID = @uid
+    )
+)
 ORDER BY d.CreatedOn DESC";
 
         var discs = DatabaseHelper.ExecuteDataTable(
@@ -229,7 +288,7 @@ ORDER BY d.CreatedOn DESC";
         for (int i = 6; i >= 0; i--)
         {
             var d = DateTime.Today.AddDays(-i);
-            labels.Append(d.ToString("ddd dd/MM"));
+            labels.Append("'" + d.ToString("ddd dd/MM") + "',");
 
             var crc = DatabaseHelper.ExecuteScalar(
                 "SELECT COUNT(*) FROM CRStatusHistory WHERE CAST(ChangedOn AS DATE)=@d",
@@ -246,17 +305,28 @@ ORDER BY d.CreatedOn DESC";
         WeeklyTaskData = tkData.ToString().TrimEnd(',') + "]";
     }
 
-    private void BuildChartData(DataTable dt, string labelCol, string colorCol, string dataCol,
-        out string labels, out string data, out string colors)
+    private void BuildChartData(
+     DataTable dt,
+     string labelCol,
+     string colorCol,
+     string dataCol,
+     out string labels,
+     out string data,
+     out string colors)
     {
-        var l = new StringBuilder("["); var d = new StringBuilder("["); var c = new StringBuilder("[");
+        StringBuilder l = new StringBuilder("[");
+        StringBuilder d = new StringBuilder("[");
+        StringBuilder c = new StringBuilder("[");
+
         foreach (DataRow row in dt.Rows)
         {
-            l.Append("'" + row[labelCol].ToString() + "',");
-
+            l.Append("'" + row[labelCol].ToString().Replace("'", "\\'") + "',");
+            d.Append(row[dataCol].ToString() + ",");
+            c.Append("'" + row[colorCol].ToString() + "',");
         }
+
         labels = l.ToString().TrimEnd(',') + "]";
-        data   = d.ToString().TrimEnd(',') + "]";
+        data = d.ToString().TrimEnd(',') + "]";
         colors = c.ToString().TrimEnd(',') + "]";
     }
 
@@ -264,5 +334,44 @@ ORDER BY d.CreatedOn DESC";
     {
         if (dueDate == DBNull.Value || dueDate == null) return false;
         return Convert.ToDateTime(dueDate).Date < DateTime.Today;
+    }
+    private void LoadTeamWork(int userId)
+    {
+        string sql = @"
+SELECT
+    t.TaskID,
+    t.TaskNumber,
+t.TaskTitle,
+    u.FullName AS AssignedToName,
+    st.SubTaskTitle,
+    st.DueDate,
+    st.Status
+FROM Tasks t
+
+INNER JOIN TaskAssignments ta
+    ON ta.TaskID = t.TaskID
+
+INNER JOIN SubTasks st
+    ON st.TaskID = t.TaskID
+
+LEFT JOIN Users u
+    ON u.UserID = st.AssignedTo
+
+WHERE
+    ta.UserID = @UserID
+    AND st.IsActive = 1
+
+ORDER BY
+    t.TaskID DESC,
+    st.SubTaskID ASC";
+        DataTable dt = DatabaseHelper.ExecuteDataTable(
+            sql,
+            new List<SqlParameter>
+            {
+            DatabaseHelper.Param("@UserID", userId)
+            });
+
+        gvTeamWork.DataSource = dt;
+        gvTeamWork.DataBind();
     }
 }

@@ -14,23 +14,48 @@ public class ApplicationMasterHandler  : IHttpHandler, IRequiresSessionState
 
 {
     public void ProcessRequest(HttpContext context)
-    {
-        context.Response.ContentType = "application/json";
+{
+    context.Response.ContentType = "application/json";
 
-        // Check login
-        if (context.Session["UserID"] == null)
-        {
-            context.Response.Write("{\"error\":\"Unauthorized\"}");
-            return;
-        }
-        
-       
+    if (context.Session["UserID"] == null)
+    {
+        context.Response.Write("{\"error\":\"Unauthorized\"}");
+        return;
     }
+
+    int userID = Convert.ToInt32(context.Session["UserID"]);
+
+    string action = context.Request["action"];
+
+    switch (action)
+    {
+        case "list":
+            GetNotifications(context, userID);
+            break;
+
+        case "count":
+            GetCount(context, userID);
+            break;
+
+        case "markread":
+            int id = Convert.ToInt32(context.Request["id"]);
+            MarkRead(context, userID, id);
+            break;
+
+        case "markall":
+            MarkAllRead(context, userID);
+            break;
+
+        default:
+            context.Response.Write("{\"error\":\"Invalid action\"}");
+            break;
+    }
+}
 
     private void GetNotifications(HttpContext context, int userID)
     {
         string sql = @"
-            SELECT TOP 20
+            SELECT TOP 3
                    NotificationID,
                    Title,
                    Message,
@@ -91,6 +116,62 @@ public class ApplicationMasterHandler  : IHttpHandler, IRequiresSessionState
                     "\"entityId\":{0},",
                     row["EntityID"]);
             }
+
+            string entityType = row["EntityType"].ToString();
+
+string icon = "fas fa-bell";
+
+switch (entityType)
+{
+    case "Task":
+        icon = "fas fa-clipboard-list";
+        break;
+
+    case "Bug":
+        icon = "fas fa-bug";
+        break;
+
+    case "CR":
+        icon = "fas fa-code-branch";
+        break;
+
+    case "Meeting":
+        icon = "fas fa-calendar-check";
+        break;
+
+    case "Discussion":
+        icon = "fas fa-comments";
+        break;
+}
+                string url = "#";
+
+switch (entityType)
+{
+    case "Task":
+    case "Bug":
+        url = "/Tasks/TaskDetail.aspx?id=" + row["EntityID"];
+        break;
+
+    case "CR":
+        url = "/Projects/CRDetail.aspx?id=" + row["EntityID"];
+        break;
+
+    case "Meeting":
+        url = "/MeetingMinutes/MeetingDetail.aspx?id=" + row["EntityID"];
+        break;
+
+    case "Discussion":
+        url = "/Discussions/DiscussionDetail.aspx?id=" + row["EntityID"];
+        break;
+}
+
+            sb.AppendFormat(
+                 "\"icon\":\"{0}\",",
+                  icon);
+
+            sb.AppendFormat(
+                 "\"url\":\"{0}\",",
+                 url);
 
             sb.AppendFormat(
                 "\"date\":\"{0}\"",

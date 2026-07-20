@@ -75,9 +75,12 @@ var RITP = (function ($) {
 
     // ── Date picker default ────────────────────────────────────
     function initDatePickers() {
-        $('input[type="date"]').attr('min', '2020-01-01');
-    }
 
+        var today = new Date().toISOString().split('T')[0];
+
+        $('input[type="date"]').attr('min', today);
+
+    }
     // ── Inline search on tables ────────────────────────────────
     function initTableSearch() {
         $(document).on('input', '.table-search', function () {

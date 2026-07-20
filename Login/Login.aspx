@@ -46,6 +46,20 @@
                     <i class="fas fa-eye" id="pwdIcon"></i>
                 </button>
             </div>
+
+            <div class="text-end mb-3">
+
+    <asp:HyperLink
+    ID="lnkForgotPassword"
+    runat="server"
+    NavigateUrl="~/Login/ForgotPassword.aspx"
+    CssClass="text-decoration-none small">
+
+    Forgot Password?
+
+</asp:HyperLink>
+
+</div>
             <asp:RequiredFieldValidator ID="rfvPwd" runat="server" ControlToValidate="txtPassword"
                 ErrorMessage="Password is required." CssClass="text-danger" Display="Dynamic" ForeColor="" Style="font-size:.75rem" />
         </div>

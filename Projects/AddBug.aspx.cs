@@ -4,33 +4,278 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Web;
+using System.Web.Script.Serialization;
 using System.Web.UI;
 
 public partial class Projects_AddBug : Page
 {
     private int _crID;
+    private int _taskID;
 
     protected void Page_Load(object sender, EventArgs e)
     {
         AuthHelper.RequireAuth(this);
 
-        int.TryParse(Request.QueryString["crid"], out _crID);
 
-        if (_crID == 0)
+        if (Request.QueryString["action"] == "uploadtemp")
+        {
+            UploadTempFiles();
+            return;
+        }
+
+        if (Request.QueryString["action"] == "gettempfiles")
+        {
+            GetTempFiles();
+            return;
+        }
+
+        if (Request.QueryString["action"] == "removetempfile")
+        {
+            RemoveTempFile();
+            return;
+        }
+
+        int.TryParse(Request.QueryString["crid"], out _crID);
+        int.TryParse(Request.QueryString["taskid"], out _taskID);
+
+        // Must come from either CR or Task
+        if (_crID == 0 && _taskID == 0)
         {
             Response.Redirect("~/Projects/ChangeRequestList.aspx");
             return;
         }
 
-        hfCRID.Value = _crID.ToString();
-        lnkCancel.NavigateUrl = "~/Projects/CRDetail.aspx?id=" + _crID;
+        if (_crID > 0)
+        {
+            hfCRID.Value = _crID.ToString();
+            lnkCancel.NavigateUrl =
+                "~/Projects/CRDetail.aspx?id=" + _crID;
+        }
+        else
+        {
+            lnkCancel.NavigateUrl =
+                "~/Tasks/TaskDetail.aspx?id=" + _taskID;
+        }
+
 
         if (!IsPostBack)
         {
-            LoadCRInfo();
+            if (_crID > 0)
+            {
+                LoadCRInfo();
+            }
+
             LoadUsers();
         }
+    }
+
+    // ==========================================
+    // UPLOAD BUG TEMP FILES
+    // ==========================================
+
+    private void UploadTempFiles()
+    {
+        string tempFolderName = "";
+
+        if (Session["BugTempFolder"] == null)
+        {
+            tempFolderName = Guid.NewGuid().ToString();
+            Session["BugTempFolder"] = tempFolderName;
+        }
+        else
+        {
+            tempFolderName = Session["BugTempFolder"].ToString();
+        }
+
+        string tempFolderPath = Path.Combine(
+            Server.MapPath("~/Uploads/Temp"),
+            tempFolderName);
+
+        if (!Directory.Exists(tempFolderPath))
+        {
+            Directory.CreateDirectory(tempFolderPath);
+        }
+
+        for (int i = 0; i < Request.Files.Count; i++)
+        {
+            HttpPostedFile postedFile = Request.Files[i];
+
+            if (postedFile == null || postedFile.ContentLength == 0)
+                continue;
+
+            string fileName = Path.GetFileName(postedFile.FileName);
+
+            string destination = Path.Combine(tempFolderPath, fileName);
+
+            if (File.Exists(destination))
+            {
+                string extension = Path.GetExtension(fileName);
+
+                fileName =
+                    Path.GetFileNameWithoutExtension(fileName)
+                    + "_"
+                    + DateTime.Now.ToString("yyyyMMddHHmmssfff")
+                    + extension;
+
+                destination = Path.Combine(tempFolderPath, fileName);
+            }
+
+            postedFile.SaveAs(destination);
+        }
+
+        Response.Clear();
+        Response.Write("SUCCESS");
+        Response.End();
+    }
+
+
+    // ==========================================
+    // GET BUG TEMP FILES
+    // ==========================================
+
+    private void GetTempFiles()
+    {
+        Response.Clear();
+        Response.ContentType = "application/json";
+
+        List<string> files = new List<string>();
+
+        if (Session["BugTempFolder"] != null)
+        {
+            string tempFolderName = Session["BugTempFolder"].ToString();
+
+            string tempFolderPath = Path.Combine(
+                Server.MapPath("~/Uploads/Temp"),
+                tempFolderName);
+
+            if (Directory.Exists(tempFolderPath))
+            {
+                foreach (string file in Directory.GetFiles(tempFolderPath))
+                {
+                    files.Add(Path.GetFileName(file));
+                }
+            }
+        }
+
+        JavaScriptSerializer js = new JavaScriptSerializer();
+
+        Response.Write(js.Serialize(files));
+        Response.End();
+    }
+
+
+    // ==========================================
+    // REMOVE BUG TEMP FILE
+    // ==========================================
+
+    private void RemoveTempFile()
+    {
+        if (Session["BugTempFolder"] != null)
+        {
+            string tempFolderName = Session["BugTempFolder"].ToString();
+
+            string fileName = Request["filename"];
+
+            string filePath = Path.Combine(
+                Server.MapPath("~/Uploads/Temp"),
+                tempFolderName,
+                fileName);
+
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
+            }
+        }
+
+        Response.Clear();
+        Response.Write("SUCCESS");
+        Response.End();
+
+    }
+
+    private void SaveBugDocuments(int taskID, int userID)
+    {
+        if (Session["BugTempFolder"] == null)
+            return;
+
+        string tempFolder = Path.Combine(
+            Server.MapPath("~/Uploads/Temp"),
+            Session["BugTempFolder"].ToString());
+
+        if (!Directory.Exists(tempFolder))
+            return;
+
+        string taskFolder = Path.Combine(
+            Server.MapPath("~/Uploads/Tasks"),
+            "TASK" + taskID);
+
+        if (!Directory.Exists(taskFolder))
+            Directory.CreateDirectory(taskFolder);
+
+        foreach (string file in Directory.GetFiles(tempFolder))
+        {
+            string originalFile = Path.GetFileName(file);
+
+            string newFile = originalFile;
+
+            string destination = Path.Combine(taskFolder, newFile);
+
+            // Prevent overwriting files with the same name
+            if (File.Exists(destination))
+            {
+                string extension = Path.GetExtension(newFile);
+                string fileName = Path.GetFileNameWithoutExtension(newFile);
+
+                newFile =
+                    fileName + "_" +
+                    DateTime.Now.ToString("yyyyMMddHHmmssfff") +
+                    extension;
+
+                destination = Path.Combine(taskFolder, newFile);
+            }
+
+            
+
+            File.Move(file, destination);
+
+            DatabaseHelper.ExecuteNonQuery(
+                @"INSERT INTO TaskDocuments
+(
+    TaskID,
+    OriginalFileName,
+    StoredFileName,
+    FilePath,
+    UploadedBy,
+    UploadedOn,
+    IsActive
+)
+VALUES
+(
+    @TaskID,
+    @OriginalFileName,
+    @StoredFileName,
+    @FilePath,
+    @UploadedBy,
+    GETDATE(),
+    1
+)",
+   new List<SqlParameter>
+    {
+    DatabaseHelper.Param("@TaskID", taskID),
+    DatabaseHelper.Param("@OriginalFileName", originalFile),
+    DatabaseHelper.Param("@StoredFileName", newFile),
+    DatabaseHelper.Param("@FilePath",
+        "~/Uploads/Tasks/TASK" + taskID + "/" + newFile),
+    DatabaseHelper.Param("@UploadedBy", userID)
+    });
+        }
+
+        Directory.Delete(tempFolder, true);
+
+        Session.Remove("BugTempFolder");
     }
 
     private void LoadCRInfo()
@@ -45,10 +290,11 @@ public partial class Projects_AddBug : Page
             WHERE cr.CRID = @ID";
 
         var p = new List<SqlParameter>();
+
         p.Add(DatabaseHelper.Param("@ID", _crID));
 
-        DataTable dt = DatabaseHelper.ExecuteDataTable(sql, p);
-
+        DataTable dt =
+            DatabaseHelper.ExecuteDataTable(sql, p);
         if (dt.Rows.Count == 0)
         {
             Response.Redirect("~/Projects/ChangeRequestList.aspx");
@@ -109,25 +355,27 @@ WHERE TaskNumber LIKE 'TSK-%'";
             int nextNum = Convert.ToInt32(
     DatabaseHelper.ExecuteScalar(numSql, null));
 
-            string taskNumber =
-                "TSK-" +
-                DateTime.Now.Year +
-                "-" +
-                nextNum.ToString("D4");
+            WorkItemNumberResult workItem =
+     WorkItemNumberHelper.Generate(ddlType.SelectedValue);
+
+            string taskNumber = workItem.Number;
 
             // Initial workflow stage
             int initialStage = WorkflowHelper.GetInitialStage("Task");
 
             string sql = @"
-                INSERT INTO Tasks
-                (
+                  INSERT INTO Tasks
+                  (
                     TaskNumber,
                     TaskTitle,
                     Description,
                     Priority,
                     TaskType,
+                    WorkItemType,
+                    WorkItemSequence,
                     AssignedTo,
                     CRID,
+                    ParentTaskID,
                     DueDate,
                     EstimatedHours,
                     CreatedBy,
@@ -135,25 +383,29 @@ WHERE TaskNumber LIKE 'TSK-%'";
                     CreatedOn,
                     ModifiedOn,
                     Tags
-                )
+                 )
                 OUTPUT INSERTED.TaskID
                 VALUES
-                (
-                    @Num,
-                    @Title,
-                    @Desc,
-                    @Priority,
-                    @Type,
-                    @Assigned,
-                    @CRID,
-                    @Due,
-                    NULL,
-                    @Creator,
-                    @Stage,
-                    GETDATE(),
-                    GETDATE(),
-                    @Tags
-                )";
+               
+(
+    @Num,
+    @Title,
+    @Desc,
+    @Priority,
+    @TaskCategory,
+    @WorkItemType,
+@WorkItemSequence,
+    @Assigned,
+    @CRID,
+    @ParentTaskID,
+    @Due,
+    NULL,
+    @Creator,
+    @Stage,
+    GETDATE(),
+    GETDATE(),
+    @Tags
+)";
 
             var p = new List<SqlParameter>();
 
@@ -161,7 +413,15 @@ WHERE TaskNumber LIKE 'TSK-%'";
             p.Add(DatabaseHelper.Param("@Title", txtTitle.Text.Trim()));
             p.Add(DatabaseHelper.Param("@Desc", txtDescription.Text.Trim()));
             p.Add(DatabaseHelper.Param("@Priority", ddlSeverity.SelectedValue));
-            p.Add(DatabaseHelper.Param("@Type", ddlType.SelectedValue));
+
+            // Work Category
+            p.Add(DatabaseHelper.Param("@TaskCategory", "Bug Fix"));
+
+            // Work Item Type
+            p.Add(DatabaseHelper.Param("@WorkItemType", ddlType.SelectedValue));
+            p.Add(DatabaseHelper.Param(
+    "@WorkItemSequence",
+    workItem.Sequence));
 
             if (ddlAssignedTo.SelectedValue == "0")
                 p.Add(DatabaseHelper.Param("@Assigned", DBNull.Value));
@@ -169,13 +429,20 @@ WHERE TaskNumber LIKE 'TSK-%'";
                 p.Add(DatabaseHelper.Param("@Assigned",
                     int.Parse(ddlAssignedTo.SelectedValue)));
 
-            p.Add(DatabaseHelper.Param("@CRID", _crID));
+            p.Add(
+               DatabaseHelper.NullableParam(
+               "@CRID",
+                _crID == 0 ? null : (object)_crID));
+            p.Add(
+                 DatabaseHelper.NullableParam(
+                "@ParentTaskID",
+                _taskID == 0 ? null : (object)_taskID));
 
             if (string.IsNullOrEmpty(txtTargetDate.Text))
                 p.Add(DatabaseHelper.Param("@Due", DBNull.Value));
             else
                 p.Add(DatabaseHelper.Param("@Due",
-                    DateTime.Parse(txtTargetDate.Text)));
+                    DateTime.Parse(txtTargetDate.Text))); 
 
             p.Add(DatabaseHelper.Param("@Creator", userID));
             p.Add(DatabaseHelper.Param("@Stage", initialStage));
@@ -185,6 +452,60 @@ WHERE TaskNumber LIKE 'TSK-%'";
 
             int taskID = Convert.ToInt32(
                 DatabaseHelper.ExecuteScalar(sql, p));
+
+            SaveBugDocuments(taskID, userID);
+
+            lblMessage.Visible = true;
+            lblMessage.CssClass = "alert alert-info";
+            lblMessage.Text = "_taskID = " + _taskID;
+
+
+            if (_taskID > 0)
+            {
+                string bugSql = @"
+    INSERT INTO TaskBugs
+    (
+        TaskID,
+        BugTaskID,
+        BugTitle,
+        Description,
+        Priority,
+        Status,
+        ReportedBy,
+        AssignedTo,
+        CreatedOn,
+        IsActive
+    )
+    VALUES
+    (
+        @TaskID,
+        @BugTaskID,
+        @BugTitle,
+        @Description,
+        @Priority,
+        'Open',
+        @ReportedBy,
+        @AssignedTo,
+        GETDATE(),
+        1
+    )";
+
+                DatabaseHelper.ExecuteNonQuery(
+                    bugSql,
+                    new List<SqlParameter>
+                    {
+            DatabaseHelper.Param("@TaskID", _taskID),
+            DatabaseHelper.Param("@BugTaskID", taskID),
+            DatabaseHelper.Param("@BugTitle", txtTitle.Text.Trim()),
+            DatabaseHelper.Param("@Description", txtDescription.Text.Trim()),
+            DatabaseHelper.Param("@Priority", ddlSeverity.SelectedValue),
+            DatabaseHelper.Param("@ReportedBy", userID),
+
+            ddlAssignedTo.SelectedValue == "0"
+                ? DatabaseHelper.Param("@AssignedTo", DBNull.Value)
+                : DatabaseHelper.Param("@AssignedTo", int.Parse(ddlAssignedTo.SelectedValue))
+                    });
+            }
             if (ddlAssignedTo.SelectedValue != "0")
             {
                 DatabaseHelper.ExecuteNonQuery(
@@ -251,10 +572,20 @@ WHERE TaskNumber LIKE 'TSK-%'";
                 taskNumber,
                 Request.UserHostAddress);
 
-            Response.Redirect(
-                "~/Projects/CRDetail.aspx?id=" +
-                _crID +
-                "&msg=bug_added");
+            if (_crID > 0)
+            {
+                Response.Redirect(
+                    "~/Projects/CRDetail.aspx?id=" +
+                    _crID +
+                    "&tab=bugs&msg=bug_added");
+            }
+            else
+            {
+                Response.Redirect(
+                    "~/Tasks/TaskDetail.aspx?id=" +
+                    _taskID +
+                    "&msg=bug_added");
+            }
         }
         catch (Exception ex)
         {

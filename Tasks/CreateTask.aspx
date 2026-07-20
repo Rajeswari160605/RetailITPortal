@@ -48,12 +48,21 @@
       </div>
       <div class="col-md-4">
         <label class="form-label fw-semibold">Assigned To <span class="text-danger">*</span></label>
-       <div class="assignee-scroll"> <asp:ListBox
-    ID="lstAssignees"
-    runat="server"
-    CssClass="form-control"
-    SelectionMode="Multiple">
-</asp:ListBox> </div>
+        <div style="display:none;">
+
+    <asp:ListBox
+        ID="lstAssignees"
+        runat="server"
+        SelectionMode="Multiple">
+    </asp:ListBox>
+
+</div>
+
+<div id="assigneeCheckboxes"
+     runat="server"
+     class="border rounded p-2"
+     style="height:150px; overflow-y:auto;">
+</div>
 
       </div>
       <div class="col-md-4">
@@ -70,7 +79,10 @@
       </div>
       <div class="col-md-4">
         <label class="form-label fw-semibold">Due Date</label>
-        <asp:TextBox ID="txtDueDate" runat="server" CssClass="form-control" TextMode="Date" />
+        <asp:TextBox ID="txtDueDate"
+    runat="server"
+    CssClass="form-control"
+    TextMode="Date" />
       </div>
       <div class="col-md-4">
         <label class="form-label fw-semibold">Estimated Hours</label>
@@ -275,6 +287,7 @@
 <asp:HiddenField
     ID="hfApplicationSummary"
     runat="server" />
+        <asp:HiddenField ID="hfWorkItemType" runat="server" />
       <div class="col-12">
         <label class="form-label fw-semibold">Initial Notes</label>
         <asp:TextBox ID="txtNotes" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="3" placeholder="Any initial notes or context..." />
@@ -454,9 +467,11 @@
 
     <div class="card-body">
 
-        <div class="row g-3">
+        <!-- ========================= -->
+        <!-- Row 1 -->
+        <!-- ========================= -->
 
-            <!-- Subtask Title -->
+        <div class="row g-3">
 
             <div class="col-md-4">
 
@@ -468,12 +483,9 @@
                     ID="txtSubTaskTitle"
                     runat="server"
                     CssClass="form-control"
-                    placeholder="Enter subtask title">
-                </asp:TextBox>
+                    placeholder="Enter subtask title" />
 
             </div>
-
-            <!-- Assigned User -->
 
             <div class="col-md-3">
 
@@ -488,8 +500,6 @@
                 </asp:DropDownList>
 
             </div>
-
-            <!-- Priority -->
 
             <div class="col-md-2">
 
@@ -511,9 +521,7 @@
 
             </div>
 
-            <!-- Due Date -->
-
-            <div class="col-md-2">
+            <div class="col-md-3">
 
                 <label class="form-label fw-semibold">
                     Due Date
@@ -523,110 +531,133 @@
                     ID="txtSubTaskDueDate"
                     runat="server"
                     TextMode="Date"
-                    CssClass="form-control">
-                </asp:TextBox>
-               
+                    CssClass="form-control" />
 
             </div>
-                        <div class="col-md-4">
-
-    <label class="form-label fw-semibold">
-         SubTask Attached Documents
-    </label>
-
-    <asp:FileUpload
-        ID="fuSubTaskDocuments"
-        runat="server"
-        CssClass="form-control"
-        AllowMultiple="true" />
-                            <asp:FileUpload
-    ID="fuSubTaskDocumentsMore"
-    runat="server"
-    CssClass="d-none"
-    AllowMultiple="true" />
-
-    
-
-    <small class="text-muted">
-        PDF, Word, Excel, Images, ZIP...
-    </small>
-     <div id="subTaskSelectedFilesContainer"
-     class="border rounded p-3 mt-3"
-     style="display:none;">
-
-    <h6 class="mb-3">
-        Selected Files
-    </h6>
-
-    <ul id="subTaskSelectedFilesList"
-        class="list-group mb-3">
-    </ul>
-
-    <div class="fw-bold">
-
-        Total Files :
-        <span id="subTaskTotalFiles">0</span>
-
-        &nbsp;&nbsp;&nbsp;
-
-        Total Size :
-        <span id="subTaskTotalSize">0 KB</span>
-
-    </div>
-
-</div>
-
-</div>
-            <!-- Add Button -->
-
-           <div class="col-md-6 d-flex align-items-end gap-2">
-
-    <button
-        type="button"
-        id="btnSubTaskAddMoreFiles"
-        class="btn btn-outline-primary">
-
-        <i class="fas fa-plus me-2"></i>
-
-        Add More Files
-
-    </button>
-
-   <button
-    type="button"
-    id="btnUploadSubTaskTempFiles"
-    class="btn btn-success">
-
-    <i class="fas fa-upload me-2"></i>
-
-    Attach Files
-
-</button>
-<asp:Button
-    ID="btnAddSubTask"
-    runat="server"
-    Text="Add SubTask"
-    CssClass="btn btn-primary"
-    OnClick="btnAddSubTask_Click"
-    CausesValidation="false" />
-
-</div>
 
         </div>
 
-        <hr />
-        <div id="subTaskAttachedFilesSection" style="display:none;">
+       <!-- ========================= -->
+<!-- Row 2 -->
+<!-- ========================= -->
 
-    <h6 class="mb-3">
-        Attached Files
-    </h6>
+<div class="row mt-4">
 
-    <div id="subTaskAttachedFilesContainer">
+    <div class="col-12">
+
+        <label class="form-label fw-semibold">
+            SubTask Attached Documents
+        </label>
+
+        <asp:FileUpload
+            ID="fuSubTaskDocuments"
+            runat="server"
+            AllowMultiple="true"
+            CssClass="form-control" />
+
+        <asp:FileUpload
+            ID="fuSubTaskDocumentsMore"
+            runat="server"
+            CssClass="d-none"
+            AllowMultiple="true" />
+
+        <small class="text-muted">
+            PDF, Word, Excel, Images, ZIP...
+        </small>
+
+        <!-- ========================= -->
+        <!-- Selected Files -->
+        <!-- ========================= -->
+
+        <div id="subTaskSelectedFilesContainer"
+             class="border rounded p-3 mt-3"
+             style="display:none;">
+
+            <h5 class="mb-3">
+                Selected Files
+            </h5>
+
+            <div id="subTaskSelectedFilesList"></div>
+
+            <div class="mt-3 fw-bold">
+
+                Total Files :
+                <span id="subTaskTotalFiles">0</span>
+
+                &nbsp;&nbsp;&nbsp;
+
+                Total Size :
+                <span id="subTaskTotalSize">0 KB</span>
+
+            </div>
+
+        </div>
+
+        <!-- Buttons after Selected Files -->
+
+        <div class="mt-3 d-flex gap-2">
+
+            <button
+                type="button"
+                id="btnSubTaskAddMoreFiles"
+                class="btn btn-outline-primary">
+
+                <i class="fas fa-plus me-2"></i>
+
+                Add More Files
+
+            </button>
+
+            <button
+                type="button"
+                id="btnUploadSubTaskTempFiles"
+                class="btn btn-success">
+
+                <i class="fas fa-upload me-2"></i>
+
+                Attach Files
+
+            </button>
+
+        </div>
+
+        <!-- ========================= -->
+        <!-- Attached Files -->
+        <!-- ========================= -->
+
+        <div id="subTaskAttachedFilesSection"
+             class="border rounded p-3 mt-4"
+             style="display:none;">
+
+            <h5 class="mb-3">
+                Attached Files
+            </h5>
+
+            <div id="subTaskAttachedFilesContainer"></div>
+
+        </div>
+
+        <!-- Add SubTask Button -->
+
+        <div class="mt-3">
+
+            <asp:Button
+                ID="btnAddSubTask"
+                runat="server"
+                Text="Add SubTask"
+                CssClass="btn btn-primary"
+                CausesValidation="false"
+                OnClick="btnAddSubTask_Click" />
+
+        </div>
 
     </div>
 
 </div>
 
+<hr />
+
+        
         <!-- GRIDVIEW -->
 
        <asp:GridView
@@ -655,9 +686,19 @@
         <asp:BoundField
             DataField="DueDate"
             HeaderText="Due Date" />
-        <asp:BoundField
-    DataField="DocumentCount"
-    HeaderText="Attached Documents" />
+<asp:TemplateField HeaderText="Attached Documents">
+
+    <ItemTemplate>
+
+        <asp:Literal
+            ID="litDocuments"
+            runat="server"
+            Text='<%# Eval("Documents") %>'>
+        </asp:Literal>
+
+    </ItemTemplate>
+
+</asp:TemplateField>
 
     </Columns>
 
@@ -677,7 +718,7 @@
       </div>
     </div>
   </div>
-</div>
+
     </asp:Content>
 <asp:Content ID="Content2"
     ContentPlaceHolderID="Scripts"
@@ -686,24 +727,32 @@
 <style>
 
 .select2-results__option::before {
-    content: "";
+    content: "" !important;
+    font-family: initial !important;
+    font-size: 0 !important;
+
     display: inline-block;
     width: 14px;
     height: 14px;
+
     border: 1px solid #999;
     border-radius: 3px;
+
     margin-right: 8px;
     vertical-align: middle;
-    background-color: white;
+
+    background: #fff;
 }
 
-.select2-results__option[aria-selected=true]::before {
-    content: "✔";
-    color: white;
+.select2-results__option[aria-selected="true"]::before {
+    content: "✓" !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 10px !important;
+    line-height: 14px;
+
+    color: #fff;
     background: #0d6efd;
     text-align: center;
-    font-size: 10px;
-    line-height: 14px;
 }
 
 </style>
@@ -817,6 +866,15 @@
 
         }
         function renderSubTaskSelectedFiles() {
+            $(document).on("click", ".btnRemoveFile", function () {
+
+                var index = $(this).data("index");
+
+                subTaskSelectedFiles.splice(index, 1);
+
+                renderSubTaskSelectedFiles();
+
+            });
 
             var list = $("#subTaskSelectedFilesList");
 
@@ -1749,6 +1807,35 @@
             });
 
         });
+        // ==============================
+        // RESTORE ATTACHED FILES ON PAGE LOAD
+        // ==============================
+
+        loadAttachedFiles();
+        loadSubTaskAttachedFiles();
+
+        // ====================================
+        // ASSIGNEE CHECKBOXES -> LISTBOX
+        // ====================================
+
+        $(document).on("change", ".assigneeCheck", function () {
+
+            // Clear all selections in hidden ListBox
+            $('#<%= lstAssignees.ClientID %> option').prop('selected', false);
+
+    // Select checked users
+    $(".assigneeCheck:checked").each(function () {
+
+        $('#<%= lstAssignees.ClientID %> option[value="' + $(this).val() + '"]')
+            .prop("selected", true);
+
+           });
+
+       });
+
+
+
+        
     });
 
 </script>

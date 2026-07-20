@@ -62,6 +62,17 @@
                         </strong>
 
                     </div>
+                    <div class="col-md-4">
+
+                           <small class="text-muted d-block">
+                                 Project
+                           </small>
+
+                            <strong>
+                                   <asp:Literal ID="litProject" runat="server" />
+                           </strong>
+
+                    </div>
 
                     <div class="col-md-4">
 
@@ -74,6 +85,32 @@
                         </strong>
 
                     </div>
+                    
+                    
+
+                    <div class="col-md-4">
+
+                           <small class="text-muted d-block">
+                                      Priority
+                           </small>
+
+                           <strong>
+                                     <asp:Literal ID="litPriority" runat="server" />
+                           </strong>
+
+                    </div>
+
+                    <div class="col-md-4">
+
+                         <small class="text-muted d-block">
+                                        Created Date
+                         </small>
+
+                         <strong>
+                              <asp:Literal ID="litCreatedDate" runat="server" />
+                         </strong>
+
+                   </div>
 
                     <div class="col-md-4">
 
@@ -86,6 +123,7 @@
                         </strong>
 
                     </div>
+
 
                 </div>
 
@@ -303,12 +341,7 @@
 
                         <div class="d-flex align-items-center mb-2">
 
-                            <div class="avatar-circle me-2"
-                                 style="width:28px;height:28px;font-size:12px;">
-
-                                <%# Eval("FullName").ToString().Substring(0,1) %>
-
-                            </div>
+                            
 
                             <span class="small">
                                 <%# Eval("FullName") %>
@@ -345,6 +378,17 @@
                     </strong>
 
                 </div>
+                <div class="d-flex justify-content-between small mb-1">
+
+    <span class="text-muted">
+        Participants
+    </span>
+
+    <strong>
+        <asp:Literal ID="litParticipantCount" runat="server" />
+    </strong>
+
+</div>
 
                 <div class="d-flex justify-content-between small mb-1">
 

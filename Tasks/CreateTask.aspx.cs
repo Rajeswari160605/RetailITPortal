@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Web;
 using System.Web.Script.Serialization;
 using System.Web.UI;
@@ -21,7 +22,9 @@ private int editTaskId = 0;
         AuthHelper.RequireAuth(this);
         // ==========================================
         // AJAX TEST
+
         // ==========================================
+
 
         if (Request.QueryString["action"] == "test")
         {
@@ -194,31 +197,32 @@ private int editTaskId = 0;
 
         if (Request.QueryString["action"] == "gettempfiles")
         {
-            string tempFolderName = Session["TaskTempFolder"].ToString();
-
-            string tempFolderPath = Path.Combine(
-                Server.MapPath("~/Uploads/Temp"),
-                tempFolderName);
-
             Response.Clear();
             Response.ContentType = "application/json";
 
             List<string> files = new List<string>();
 
-            if (Directory.Exists(tempFolderPath))
+            // If session doesn't exist, return empty list
+            if (Session["TaskTempFolder"] != null)
             {
-                foreach (string file in Directory.GetFiles(tempFolderPath))
+                string tempFolderName = Session["TaskTempFolder"].ToString();
+
+                string tempFolderPath = Path.Combine(
+                    Server.MapPath("~/Uploads/Temp"),
+                    tempFolderName);
+
+                if (Directory.Exists(tempFolderPath))
                 {
-                    files.Add(Path.GetFileName(file));
+                    foreach (string file in Directory.GetFiles(tempFolderPath))
+                    {
+                        files.Add(Path.GetFileName(file));
+                    }
                 }
             }
 
             JavaScriptSerializer js = new JavaScriptSerializer();
-
             Response.Write(js.Serialize(files));
-
             Response.End();
-
             return;
         }
         // ==========================================
@@ -277,6 +281,9 @@ private int editTaskId = 0;
                 ;
             }
             PopulateDropdowns();
+            // Prevent selecting past dates
+            txtDueDate.Attributes["min"] = DateTime.Today.ToString("yyyy-MM-dd");
+            txtSubTaskDueDate.Attributes["min"] = DateTime.Today.ToString("yyyy-MM-dd");
 
             CreateSubTaskTable();
             if (editTaskId > 0)
@@ -348,6 +355,26 @@ private int editTaskId = 0;
         ddlDepartment.DataValueField = "DepartmentName";
 
         ddlDepartment.DataBind();
+
+        StringBuilder html = new StringBuilder();
+
+        foreach (ListItem item in lstAssignees.Items)
+        {
+            html.Append(@"
+<div class='form-check'>
+    <input class='form-check-input assigneeCheck'
+           type='checkbox'
+           value='" + item.Value + @"'
+           id='assignee_" + item.Value + @"' />
+
+    <label class='form-check-label'
+           for='assignee_" + item.Value + @"'>
+        " + item.Text + @"
+    </label>
+</div>");
+        }
+
+        assigneeCheckboxes.InnerHtml = html.ToString();
 
 
 
@@ -426,9 +453,11 @@ ORDER BY ApplicationName");
                 Request.QueryString["edit"]);
 
         string sql = @"
-    SELECT *
-    FROM Tasks
-    WHERE TaskID = " + taskId;
+SELECT
+    *,
+    ISNULL(WorkItemType,'Task') AS WorkItemType
+FROM Tasks
+WHERE TaskID = " + taskId;
 
         DataTable dt =
             DatabaseHelper.ExecuteDataTable(sql);
@@ -438,6 +467,34 @@ ORDER BY ApplicationName");
 
         DataRow r = dt.Rows[0];
 
+        string workItemType =
+            r["WorkItemType"] != DBNull.Value
+                ? r["WorkItemType"].ToString()
+                : "Task";
+        hfWorkItemType.Value = workItemType;
+        // Change page title
+        litBreadcrumb.Text = "Edit";
+
+        if (workItemType == "Task")
+        {
+            litPageTitle.Text = "Edit Task";
+            btnSave.Text = "Update Task";
+        }
+        else if (workItemType == "Bug")
+        {
+            litPageTitle.Text = "Edit Bug";
+            btnSave.Text = "Update Bug";
+        }
+        else if (workItemType == "Issue")
+        {
+            litPageTitle.Text = "Edit Issue";
+            btnSave.Text = "Update Issue";
+        }
+        else if (workItemType == "Enhancement")
+        {
+            litPageTitle.Text = "Edit Enhancement";
+            btnSave.Text = "Update Enhancement";
+        }
         txtTitle.Text =
             r["TaskTitle"].ToString();
 
@@ -446,9 +503,15 @@ ORDER BY ApplicationName");
 
         ddlPriority.SelectedValue =
             r["Priority"].ToString();
-
-        ddlTaskType.SelectedValue =
-            r["TaskType"].ToString();
+        if (workItemType != "Task")
+        {
+            ddlTaskType.Enabled = false;
+        }
+        if (ddlTaskType.Items.FindByValue(r["TaskType"].ToString()) != null)
+        {
+            ddlTaskType.SelectedValue =
+                r["TaskType"].ToString();
+        }
 
         if (r["ProjectID"] != DBNull.Value)
             ddlProject.SelectedValue =
@@ -539,6 +602,7 @@ WHERE TaskID=@TaskID",
 
         dt.Columns.Add("DueDate");
         dt.Columns.Add("DocumentCount");
+        dt.Columns.Add("Documents");
         dt.Columns.Add("TempFolder");
 
         ViewState["SubTasks"] = dt;
@@ -591,10 +655,32 @@ WHERE TaskID=@TaskID",
             }
         }
 
-        dr["DocumentCount"] = fileCount + " File(s)";
-        dr["TempFolder"] = tempFolderName;
+       dr["DocumentCount"] = fileCount + " File(s)";
+dr["TempFolder"] = tempFolderName;
 
-        dt.Rows.Add(dr);
+// ==========================
+// Build document name list
+// ==========================
+string documentList = "";
+
+if (!string.IsNullOrWhiteSpace(tempFolderName))
+{
+    string tempFolderPath = Path.Combine(
+        Server.MapPath("~/Uploads/Temp"),
+        tempFolderName);
+
+    if (Directory.Exists(tempFolderPath))
+    {
+        foreach (string file in Directory.GetFiles(tempFolderPath))
+        {
+            documentList += Path.GetFileName(file) + "<br/>";
+        }
+    }
+}
+
+dr["Documents"] = documentList;
+
+dt.Rows.Add(dr);
 
         ViewState["SubTasks"] = dt;
 
@@ -674,9 +760,26 @@ WHERE TaskID=@TaskID",
 
             bool isEdit =
                 Request.QueryString["edit"] != null;
+            
+
 
 
             string taskNum = "TEMP";
+            WorkItemNumberResult workItem = null;
+
+            if (!isEdit)
+            {
+                string workItemType =
+                    string.IsNullOrWhiteSpace(hfWorkItemType.Value)
+
+
+                        ? "Task"
+                        : hfWorkItemType.Value;
+
+                workItem = WorkItemNumberHelper.Generate(workItemType);
+
+                taskNum = workItem.Number;
+            }
 
             int stageId =
                 WorkflowHelper.GetInitialStage("Task");
@@ -698,6 +801,7 @@ SET
     TaskTitle = @TaskTitle,
     Description = @Description,
     TaskType = @TaskType,
+    WorkItemType=@WorkItemType,
     Priority = @Priority,
     ProjectID = @ProjectID,
     CRID = @CRID,
@@ -717,8 +821,10 @@ INSERT INTO Tasks
     TaskNumber,
     TaskTitle,
     Description,
-DepartmentName,
+    DepartmentName,
     TaskType,
+    WorkItemType,
+    WorkItemSequence,
     Priority,
     ProjectID,
     CRID,
@@ -741,8 +847,10 @@ VALUES
     @TaskTitle,
     @Description,
 @DepartmentName,
-    @TaskType,
-    @Priority,
+   @TaskType,
+@WorkItemType,
+@WorkItemSequence,
+@Priority,
     @ProjectID,
     @CRID,
     @WorkflowTypeID,
@@ -780,7 +888,17 @@ SELECT SCOPE_IDENTITY();
         ddlDepartment.SelectedValue),
 
     DatabaseHelper.Param("@TaskType",
-        ddlTaskType.SelectedValue),
+    ddlTaskType.SelectedValue),
+
+DatabaseHelper.Param(
+    "@WorkItemType",
+    string.IsNullOrWhiteSpace(hfWorkItemType.Value)
+        ? "Task"
+        : hfWorkItemType.Value),
+
+    DatabaseHelper.Param(
+    "@WorkItemSequence",
+    workItem != null ? workItem.Sequence : (object)DBNull.Value),
 
     DatabaseHelper.Param("@Priority",
         ddlPriority.SelectedValue),
@@ -826,18 +944,19 @@ SELECT SCOPE_IDENTITY();
                 taskId =
                     DatabaseHelper.InsertAndGetId(sql, p);
             }
-            taskNum = "TASK-" + taskId;
+            
+
+            // ==========================================
+            // Remove old assignments
+            // ==========================================
 
             DatabaseHelper.ExecuteNonQuery(
-                @"UPDATE Tasks
-      SET TaskNumber = @TaskNumber
-      WHERE TaskID = @TaskID",
+                @"DELETE FROM TaskAssignments
+      WHERE TaskID = @tid",
                 new List<SqlParameter>
                 {
-        DatabaseHelper.Param("@TaskNumber", taskNum),
-        DatabaseHelper.Param("@TaskID", taskId)
+        DatabaseHelper.Param("@tid", taskId)
                 });
-
 
             foreach (ListItem item in lstAssignees.Items)
             {
@@ -874,9 +993,10 @@ SELECT SCOPE_IDENTITY();
                     {
                         NotificationHelper.Create(
                             int.Parse(item.Value),
-                            "New Task Assigned: " + taskNum,
-                            "Task",
-                            taskId.ToString()
+                           "New Task Assigned",
+                           taskNum + " - " + txtTitle.Text.Trim(),
+                           "Task",
+                            taskId
                         );
                     }
                 }
@@ -952,6 +1072,18 @@ SELECT SCOPE_IDENTITY();
      DatabaseHelper.InsertAndGetId(
          subTaskSql,
          subParams);
+                    int assignedUserId = Convert.ToInt32(row["AssignedTo"]);
+
+                    if (assignedUserId != userId)
+                    {
+                        NotificationHelper.Create(
+                            assignedUserId,
+                            "New Subtask Assigned",
+                            row["SubTaskTitle"].ToString(),
+                            "Task",
+                            taskId
+                        );
+                    }
                     // ==========================================
                     // MOVE TEMP FILES TO FINAL SUBTASK FOLDER
                     // ==========================================

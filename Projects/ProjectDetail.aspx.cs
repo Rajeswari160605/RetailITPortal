@@ -1,10 +1,12 @@
+using RetailITPortal.App_Code;
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
-using System.Collections.Generic;
+using System.IO;
+using System.Web;
 using System.Web.UI;
-using RetailITPortal.App_Code;
-
+using System.Web.UI.WebControls;
 public partial class Projects_ProjectDetail : Page
 {
     private int _projId;
@@ -18,9 +20,12 @@ public partial class Projects_ProjectDetail : Page
 
         if (_projId == 0)
             Response.Redirect("ProjectList.aspx");
-
         if (!IsPostBack)
+        {
             LoadProject();
+            LoadProjectDocuments();
+        }
+
     }
 
     private void LoadProject()
@@ -211,6 +216,7 @@ public partial class Projects_ProjectDetail : Page
 
         litHours.Text = hrs + "h";
 
+
         // ================================
         // Application Details
         // ================================
@@ -235,6 +241,73 @@ public partial class Projects_ProjectDetail : Page
         gvApplications.DataSource = apps;
         gvApplications.DataBind();
     }
+    private void LoadProjectDocuments()
+    {
+        DataTable dt = DatabaseHelper.ExecuteDataTable(
+            @"SELECT
+            DocumentID,
+            OriginalFileName,
+            UploadedOn
+          FROM ProjectDocuments
+          WHERE ProjectID = @ProjectID
+            AND IsActive = 1
+          ORDER BY UploadedOn DESC",
+            new List<SqlParameter>
+            {
+            DatabaseHelper.Param("@ProjectID", _projId)
+            });
+
+        gvProjectDocuments.DataSource = dt;
+        gvProjectDocuments.DataBind();
+
+        // Set Download URL for each row
+       
+    }
+    protected void gvProjectDocuments_RowCommand(object sender, GridViewCommandEventArgs e)
+    {
+       
+        if (e.CommandName == "Download")
+        {
+            int documentId = Convert.ToInt32(e.CommandArgument);
+
+            DataTable dt = DatabaseHelper.ExecuteDataTable(
+                @"SELECT OriginalFileName,
+                     FilePath
+              FROM ProjectDocuments
+              WHERE DocumentID=@DocumentID",
+                new List<SqlParameter>
+                {
+                DatabaseHelper.Param("@DocumentID", documentId)
+                });
+
+            if (dt.Rows.Count == 0)
+                return;
+
+            string filePath = dt.Rows[0]["FilePath"].ToString();
+            string originalFileName = dt.Rows[0]["OriginalFileName"].ToString();
+
+            if (!File.Exists(filePath))
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "msg",
+                    "alert('File not found.');",
+                    true);
+                return;
+            }
+
+            Response.Clear();
+            Response.ContentType = MimeMapping.GetMimeMapping(originalFileName);
+            Response.AppendHeader(
+                "Content-Disposition",
+                   "attachment; filename=\"" + originalFileName + "\"");
+
+            Response.TransmitFile(filePath);
+            Response.End();
+        }
+    }
+    
 
 
 }

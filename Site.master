@@ -16,6 +16,9 @@
     <!-- Site CSS -->
     <link href="<%=ResolveUrl("~/Assets/css/site.css")%>" rel="stylesheet" />
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
+
+    
+
 </head>
 <body>
     <form id="MainForm" runat="server" enctype="multipart/form-data">
@@ -165,10 +168,26 @@
                 if (d.notifications && d.notifications.length > 0) {
 
                     $.each(d.notifications, function (i, n)  {
-                        html += '<div class="notif-item ' + (n.isRead ? '' : 'unread') + '">' +
-                                '<div class="notif-title">' + n.title + '</div>' +
-                                '<div class="notif-msg">' + n.message + '</div>' +
-                                '<div class="date">' + n.date + '</div></div>';
+                        html += '<a href="' + n.url + '" class="notif-item d-block text-decoration-none ' +
+                            (n.isRead ? '' : 'unread') + '">' +
+
+                            '<div class="d-flex align-items-start">' +
+
+                            '<div class="me-2 mt-1">' +
+                            '<span class="notif-icon">' +
+                            '<i class="' + n.icon + '"></i>' +
+                            '</span>' +
+                            '</div>' +
+
+                            '<div class="flex-grow-1">' +
+                            '<div class="notif-title">' + n.title + '</div>' +
+                            '<div class="notif-msg">' + n.message + '</div>' +
+                            '<div class="date">' + n.date + '</div>' +
+                            '</div>' +
+
+                            '</div>' +
+
+                            '</a>';
                     });
                     var unread = d.notifications.filter(function (x) {
                         return !x.isRead;

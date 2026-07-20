@@ -23,7 +23,17 @@ public partial class Discussions_DiscussionDetail : Page
         }
 
         if (!IsPostBack)
+        {
+            int userId = AuthHelper.GetCurrentUserId(Session);
+
+            if (!PermissionHelper.CanAccessDiscussion(_discId, userId))
+            {
+                Response.Redirect("~/ErrorPages/AccessDenied.aspx");
+                return;
+            }
+
             LoadDiscussion();
+        }
     }
 
     private void LoadDiscussion()
@@ -35,23 +45,32 @@ public partial class Discussions_DiscussionDetail : Page
 
         DataTable dt = DatabaseHelper.ExecuteDataTable(@"
             SELECT
-                d.*,
-                ws.StageName,
-                ws.StageColor,
-                u.FullName AS CreatedByName
+    d.*,
+    ws.StageName,
+    ws.StageColor,
+    u.FullName AS CreatedByName,
+    p.ProjectTitle,
+    dept.DepartmentName,
+    cr.CRNumber + ' - ' + cr.CRTitle AS CRDisplay
+FROM Discussions d
 
-            FROM Discussions d
+LEFT JOIN WorkflowStages ws
+    ON d.CurrentStageID = ws.StageID
 
-            LEFT JOIN WorkflowStages ws
-                ON d.CurrentStageID = ws.StageID
-
-           
 LEFT JOIN Users u
     ON d.CreatedBy = u.UserID
 
 
+LEFT JOIN Projects p
+    ON d.ProjectID = p.ProjectID
 
-            WHERE d.DiscussionID=@id", p0);
+LEFT JOIN Departments dept
+    ON p.DepartmentID = dept.DepartmentID
+
+LEFT JOIN ChangeRequests cr
+    ON d.CRID = cr.CRID
+
+WHERE d.DiscussionID=@id", p0);
 
         if (dt.Rows.Count == 0)
         {
@@ -78,6 +97,34 @@ LEFT JOIN Users u
 
         litCreatedBy.Text = r["CreatedByName"].ToString();
 
+        if (r["ProjectTitle"] != DBNull.Value)
+            litProject.Text = r["ProjectTitle"].ToString();
+        else
+            litProject.Text = "-";
+
+        if (r["DepartmentName"] != DBNull.Value)
+            litDept.Text = r["DepartmentName"].ToString();
+        else
+            litDept.Text = "-";
+
+        if (r["Category"] != DBNull.Value)
+            litPriority.Text = r["Category"].ToString();
+        else
+            litPriority.Text = "-";
+
+        if (r["CreatedOn"] != DBNull.Value)
+            litCreatedDate.Text =
+                Convert.ToDateTime(r["CreatedOn"])
+                .ToString("dd MMM yyyy, hh:mm tt");
+        else
+            litCreatedDate.Text = "-";
+
+
+        if (r["CRDisplay"] != DBNull.Value)
+            litCR.Text = r["CRDisplay"].ToString();
+        else
+            litCR.Text = "-";
+
         litBadges.Text =
             "<span class='badge me-1' style='background:" +
             r["StageColor"] + "'>" +
@@ -102,27 +149,58 @@ LEFT JOIN Users u
 
         p1.Add(DatabaseHelper.Param("@id", _discId));
 
-        DataTable replies =
-            DatabaseHelper.ExecuteDataTable(@"
-                SELECT
-                    dr.*,
-                    u.FullName
+        try
+        {
+            DataTable replies =
+                DatabaseHelper.ExecuteDataTable(@"
+            SELECT
+                dr.*,
+                u.FullName
+            FROM DiscussionReplies dr
+            JOIN Users u
+                ON dr.RepliedByID = u.UserID
+            WHERE dr.DiscussionID=@id
+            ORDER BY dr.CreatedOn ASC", p1);
 
-                FROM DiscussionReplies dr
+            rptReplies.DataSource = replies;
+            rptReplies.DataBind();
 
-                JOIN Users u
-                    ON dr.RepliedByID = u.UserID
+            litReplyCount.Text = replies.Rows.Count.ToString();
+            int taskCount = replies.Select("TaskID IS NOT NULL").Length;
+            litTaskCount.Text = taskCount.ToString();
+        }
+        catch (Exception ex)
+        {
+            throw new Exception("Replies Error: " + ex.ToString());
+        }
 
-                WHERE dr.DiscussionID=@id
+        // ================= PARTICIPANTS =================
 
-                ORDER BY dr.CreatedOn ASC", p1);
+        try
+        {
+            var p2 = new List<System.Data.SqlClient.SqlParameter>();
 
-        rptReplies.DataSource = replies;
-        rptReplies.DataBind();
+            p2.Add(DatabaseHelper.Param("@id", _discId));
 
-        litReplyCount.Text = replies.Rows.Count.ToString();
+            DataTable participants = DatabaseHelper.ExecuteDataTable(@"
+SELECT
+    u.FullName
+FROM DiscussionParticipants dp
+INNER JOIN Users u
+    ON dp.UserID = u.UserID
+WHERE dp.DiscussionID = @id
+ORDER BY u.FullName",
+            p2);
+
+            rptParticipants.DataSource = participants;
+            rptParticipants.DataBind();
+            litParticipantCount.Text = participants.Rows.Count.ToString();
+        }
+        catch (Exception ex)
+        {
+            throw new Exception("Participants Error: " + ex.ToString());
+        }
     }
-
     protected void rptNextStages_ItemCommand(
         object source,
         RepeaterCommandEventArgs e)
@@ -149,7 +227,19 @@ LEFT JOIN Users u
             Response.Redirect(Request.Url.ToString());
         }
     }
+    protected string GetInitials(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+            return "";
 
+        string[] parts = fullName.Trim().Split(' ');
+
+        if (parts.Length == 1)
+            return parts[0].Substring(0, 1).ToUpper();
+
+        return (parts[0].Substring(0, 1) +
+                parts[parts.Length - 1].Substring(0, 1)).ToUpper();
+    }
     protected void btnReply_Click(object sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(txtReply.Text))
@@ -163,30 +253,125 @@ LEFT JOIN Users u
         p.Add(DatabaseHelper.Param("@msg", txtReply.Text.Trim()));
         p.Add(DatabaseHelper.Param("@uid", uid));
 
-        // INSERT REPLY
+        // ================= INSERT REPLY =================
 
         DatabaseHelper.ExecuteNonQuery(@"
-            INSERT INTO DiscussionReplies
-            (
-                DiscussionID,
-                ReplyMessage,
-                RepliedByID,
-                CreatedOn,
-                IsActive
-            )
+        INSERT INTO DiscussionReplies
+        (
+            DiscussionID,
+            ReplyMessage,
+            RepliedByID,
+            CreatedOn,
+            IsActive
+        )
+        VALUES
+        (
+            @did,
+            @msg,
+            @uid,
+            GETDATE(),
+            1
+        );
 
-            VALUES
-            (
-                @did,
-                @msg,
-                @uid,
-                GETDATE(),
-                1
-            )
+        UPDATE Discussions
+        SET ModifiedOn = GETDATE()
+        WHERE DiscussionID = @did;", p);
 
-            UPDATE Discussions
-            SET ModifiedOn=GETDATE()
-            WHERE DiscussionID=@did", p);
+        // ================= GET DISCUSSION PARTICIPANTS =================
+
+        DataTable participants = DatabaseHelper.ExecuteDataTable(@"
+        SELECT DISTINCT UserID
+        FROM DiscussionParticipants
+        WHERE DiscussionID = @DiscussionID",
+            new List<System.Data.SqlClient.SqlParameter>
+            {
+            DatabaseHelper.Param("@DiscussionID", _discId)
+            });
+        
+        // ================= GET DISCUSSION INFO =================
+
+        DataTable discussion = DatabaseHelper.ExecuteDataTable(@"
+        SELECT
+            DiscTitle,
+            CreatedBy
+        FROM Discussions
+        WHERE DiscussionID = @DiscussionID",
+            new List<System.Data.SqlClient.SqlParameter>
+            {
+            DatabaseHelper.Param("@DiscussionID", _discId)
+            });
+
+        string discussionTitle = "";
+        int creatorId = 0;
+
+        if (discussion.Rows.Count > 0)
+        {
+            discussionTitle = discussion.Rows[0]["DiscTitle"].ToString();
+            creatorId = Convert.ToInt32(discussion.Rows[0]["CreatedBy"]);
+        }
+
+        // ================= GET REPLY USER NAME =================
+
+        string repliedBy = Convert.ToString(DatabaseHelper.ExecuteScalar(
+            "SELECT FullName FROM Users WHERE UserID = @UserID",
+            new List<System.Data.SqlClient.SqlParameter>
+            {
+            DatabaseHelper.Param("@UserID", uid)
+            }));
+
+        // ================= SEND NOTIFICATIONS =================
+
+        try
+        {
+            // Prevent duplicate notifications
+            HashSet<int> notifiedUsers = new HashSet<int>();
+
+            // Notify Discussion Creator
+            if (creatorId > 0 && creatorId != uid)
+            {
+                NotificationHelper.Create(
+                    creatorId,
+                    "New Discussion Reply",
+                    repliedBy + " replied to discussion: " + discussionTitle,
+                    "Discussion",
+                    _discId);
+
+                notifiedUsers.Add(creatorId);
+            }
+
+            // Notify Participants
+            foreach (DataRow row in participants.Rows)
+            {
+                int participantId = Convert.ToInt32(row["UserID"]);
+
+                // Skip reply author
+                if (participantId == uid)
+                    continue;
+
+                // Skip duplicates
+                if (notifiedUsers.Contains(participantId))
+                    continue;
+
+                NotificationHelper.Create(
+                    participantId,
+                    "New Discussion Reply",
+                    repliedBy + " replied to discussion: " + discussionTitle,
+                    "Discussion",
+                    _discId);
+
+                notifiedUsers.Add(participantId);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Optional: Log notification failure
+            System.Diagnostics.Debug.WriteLine(
+                "Discussion notification failed: " + ex.Message);
+
+            // Do not stop the reply from being saved
+        }
+
+        // ================= REFRESH PAGE =================
 
         txtReply.Text = "";
 

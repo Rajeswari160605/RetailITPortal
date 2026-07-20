@@ -1,11 +1,15 @@
+using RetailITPortal.App_Code;
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
-using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Remoting.Contexts;
+using System.Security.Cryptography;
+using System.Web;
+using System.Web.Script.Serialization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using RetailITPortal.App_Code;
-using System.Web.Script.Serialization;
 public partial class Projects_CreateProject : Page
 {
     private int _editId = 0;
@@ -17,6 +21,44 @@ public partial class Projects_CreateProject : Page
 
         // FIXED SafeInt
         _editId = Utilities.SafeInt(Request.QueryString["edit"], 0);
+        // ==========================================
+        // GET TEMP FILES
+        // ==========================================
+
+        if (Request.QueryString["action"] == "gettempfiles")
+        {
+            string tempFolderName = "";
+
+            if (Session["ProjectTempFolder"] != null)
+            {
+                tempFolderName = Session["ProjectTempFolder"].ToString();
+            }
+
+            List<string> files = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(tempFolderName))
+            {
+                string tempFolder = Path.Combine(
+                    Server.MapPath("~/Uploads/Temp"),
+                    tempFolderName);
+
+                if (Directory.Exists(tempFolder))
+                {
+                    foreach (string file in Directory.GetFiles(tempFolder))
+                    {
+                        files.Add(Path.GetFileName(file));
+                    }
+                }
+            }
+
+            JavaScriptSerializer js = new JavaScriptSerializer();
+
+            Response.Clear();
+            Response.ContentType = "application/json";
+            Response.Write(js.Serialize(files));
+            Response.End();
+            return;
+        }
 
         if (!IsPostBack)
         {
@@ -24,10 +66,79 @@ public partial class Projects_CreateProject : Page
             ddlProjectStatus.SelectedValue = "New";
 
             if (_editId > 0)
+            {
                 LoadForEdit();
+
+                LoadProjectDocuments();
+            }
             else
+            {
                 txtStart.Text = DateTime.Today.ToString("yyyy-MM-dd");
+            }
         }
+
+        // ==========================================
+        // UPLOAD TEMP FILES
+        // ==========================================
+
+        if (Request.QueryString["action"] == "uploadtemp")
+        {
+            string tempFolderName = "";
+
+            if (Session["ProjectTempFolder"] == null)
+            {
+                tempFolderName = Guid.NewGuid().ToString();
+
+                Session["ProjectTempFolder"] = tempFolderName;
+            }
+            else
+            {
+                tempFolderName = Session["ProjectTempFolder"].ToString();
+            }
+
+            string tempFolderPath = Path.Combine(
+                Server.MapPath("~/Uploads/Temp"),
+                tempFolderName);
+
+            if (!Directory.Exists(tempFolderPath))
+            {
+                Directory.CreateDirectory(tempFolderPath);
+            }
+
+            for (int i = 0; i < Request.Files.Count; i++)
+            {
+                HttpPostedFile postedFile = Request.Files[i];
+
+                if (postedFile == null || postedFile.ContentLength == 0)
+                    continue;
+
+                string fileName = Path.GetFileName(postedFile.FileName);
+
+                string destination = Path.Combine(tempFolderPath, fileName);
+
+                // Prevent duplicate names
+                if (File.Exists(destination))
+                {
+                    string extension = Path.GetExtension(fileName);
+
+                    fileName =
+                        Path.GetFileNameWithoutExtension(fileName)
+                        + "_"
+                        + DateTime.Now.ToString("yyyyMMddHHmmssfff")
+                        + extension;
+
+                    destination = Path.Combine(tempFolderPath, fileName);
+                }
+
+                postedFile.SaveAs(destination);
+            }
+
+            Response.Clear();
+            Response.Write("SUCCESS");
+            Response.End();
+            return;
+        }
+
     }
 
     private void PopulateDropdowns()
@@ -288,6 +399,8 @@ VALUES
                     }
                 }
                 // FIXED AuditHelper.Log
+
+
                 AuditHelper.Log(
                     uid,
                     "UPDATE",
@@ -297,6 +410,7 @@ VALUES
                     "Updated project",
                     Request.UserHostAddress
                 );
+                SaveProjectDocuments(_editId, uid);
 
                 Response.Redirect("ProjectDetail.aspx?id=" + _editId);
             }
@@ -412,7 +526,7 @@ VALUES
                     "Created project",
                     Request.UserHostAddress
                 );
-
+                SaveProjectDocuments(projId, uid);
                 Response.Redirect("ProjectDetail.aspx?id=" + projId);
             }
         }
@@ -420,6 +534,255 @@ VALUES
         {
             pnlError.Visible = true;
             litError.Text = "Error: " + ex.Message;
+        }
+    }
+    private void SaveProjectDocuments(int projectId, int uploadedBy)
+    {
+       
+
+        // ==========================================
+        // GET TEMP FOLDER
+        // ==========================================
+
+        if (Session["ProjectTempFolder"] == null)
+            return;
+
+        string tempFolderName = Session["ProjectTempFolder"].ToString();
+
+        string tempFolderPath = Path.Combine(
+            Server.MapPath("~/Uploads/Temp"),
+            tempFolderName);
+
+        if (!Directory.Exists(tempFolderPath))
+            return;
+        // ==========================================
+        // CREATE PROJECT FOLDER
+        // ==========================================
+
+        string projectFolder = Path.Combine(
+            Server.MapPath("~/Uploads/Projects"),
+            "PROJECT" + projectId);
+
+        if (!Directory.Exists(projectFolder))
+        {
+            Directory.CreateDirectory(projectFolder);
+        }
+        // ==========================================
+        // MOVE FILES TO PROJECT FOLDER
+        // ==========================================
+
+        foreach (string tempFile in Directory.GetFiles(tempFolderPath))
+        {
+            string fileName = Path.GetFileName(tempFile);
+
+            string destinationFile = Path.Combine(
+                projectFolder,
+                fileName);
+
+            File.Move(tempFile, destinationFile);
+
+            FileInfo fileInfo = new FileInfo(destinationFile);
+
+            DatabaseHelper.ExecuteNonQuery(
+                @"INSERT INTO ProjectDocuments
+        (
+            ProjectID,
+            OriginalFileName,
+            StoredFileName,
+            FilePath,
+            FileSize,
+            FileType,
+            UploadedBy,
+            UploadedOn,
+            IsActive
+        )
+        VALUES
+        (
+            @ProjectID,
+            @OriginalFileName,
+            @StoredFileName,
+            @FilePath,
+            @FileSize,
+            @FileType,
+            @UploadedBy,
+            GETDATE(),
+            1
+        )",
+                new List<SqlParameter>
+                {
+            DatabaseHelper.Param("@ProjectID", projectId),
+            DatabaseHelper.Param("@OriginalFileName", fileName),
+            DatabaseHelper.Param("@StoredFileName", fileName),
+            DatabaseHelper.Param("@FilePath", destinationFile),
+            DatabaseHelper.Param("@FileSize", fileInfo.Length),
+            DatabaseHelper.Param("@FileType", fileInfo.Extension),
+            DatabaseHelper.Param("@UploadedBy", uploadedBy)
+                });
+        }
+        // ==========================================
+        // CLEAN TEMP FOLDER
+        // ==========================================
+
+        Directory.Delete(tempFolderPath, true);
+
+        Session.Remove("ProjectTempFolder");
+    }
+
+    private void LoadProjectDocuments()
+    {
+       
+        DataTable dt = DatabaseHelper.ExecuteDataTable(
+            @"SELECT
+            DocumentID,
+            OriginalFileName,
+
+            UploadedOn,
+            UploadedBy,
+            FileSize,
+            FileType
+          FROM ProjectDocuments
+          WHERE ProjectID=@ProjectID
+            AND IsActive=1
+          ORDER BY UploadedOn DESC",
+            new List<SqlParameter>
+            {
+            DatabaseHelper.Param("@ProjectID", _editId)
+            });
+
+        if (dt.Rows.Count > 0)
+        {
+            pnlExistingDocuments.Visible = true;
+
+            gvProjectDocuments.DataSource = dt;
+            gvProjectDocuments.DataBind();
+        }
+        else
+        {
+            pnlExistingDocuments.Visible = false;
+        }
+    }
+    protected void gvProjectDocuments_RowCommand(object sender, GridViewCommandEventArgs e)
+    {
+        if (e.CommandName == "Delete")
+        {
+            int documentId = Convert.ToInt32(e.CommandArgument);
+
+            DataTable dt = DatabaseHelper.ExecuteDataTable(
+                @"SELECT FilePath
+          FROM ProjectDocuments
+          WHERE DocumentID=@DocumentID",
+                new List<SqlParameter>
+                {
+            DatabaseHelper.Param("@DocumentID", documentId)
+                });
+
+            if (dt.Rows.Count == 0)
+                return;
+
+            string filePath = dt.Rows[0]["FilePath"].ToString();
+
+            // Delete physical file
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
+            }
+
+            // Soft delete in database
+            DatabaseHelper.ExecuteNonQuery(
+                @"UPDATE ProjectDocuments
+          SET IsActive = 0
+          WHERE DocumentID=@DocumentID",
+                new List<SqlParameter>
+                {
+            DatabaseHelper.Param("@DocumentID", documentId)
+                });
+
+            // Reload Grid
+            Response.Redirect("CreateProject.aspx?edit=" + _editId);
+        }
+        if (e.CommandName == "Download")
+        {
+            int documentId = Convert.ToInt32(e.CommandArgument);
+
+            DataTable dt = DatabaseHelper.ExecuteDataTable(
+                @"SELECT OriginalFileName,
+                     FilePath
+              FROM ProjectDocuments
+              WHERE DocumentID=@DocumentID",
+                new List<SqlParameter>
+                {
+                DatabaseHelper.Param("@DocumentID", documentId)
+                });
+
+            if (dt.Rows.Count == 0)
+                return;
+
+            string filePath = dt.Rows[0]["FilePath"].ToString();
+            string originalFileName = dt.Rows[0]["OriginalFileName"].ToString();
+
+            if (!File.Exists(filePath))
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "msg",
+                    "alert('File not found.');",
+                    true);
+
+                return;
+            }
+
+            Response.Clear();
+            Response.ContentType = "application/octet-stream";
+            Response.AppendHeader(
+                "Content-Disposition",
+                "attachment; filename=\"" + originalFileName + "\"");
+
+            Response.TransmitFile(filePath);
+            Response.End();
+        }
+        if (e.CommandName == "View")
+        {
+            int documentId = Convert.ToInt32(e.CommandArgument);
+
+            DataTable dt = DatabaseHelper.ExecuteDataTable(
+                @"SELECT OriginalFileName,
+                 FilePath
+          FROM ProjectDocuments
+          WHERE DocumentID=@DocumentID",
+                new List<SqlParameter>
+                {
+            DatabaseHelper.Param("@DocumentID", documentId)
+                });
+
+            if (dt.Rows.Count == 0)
+                return;
+
+            string filePath = dt.Rows[0]["FilePath"].ToString();
+
+            if (!File.Exists(filePath))
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "msg",
+                    "alert('File not found.');",
+                    true);
+
+                return;
+            }
+
+            Response.Clear();
+
+            Response.ContentType = MimeMapping.GetMimeMapping(filePath);
+
+            Response.AppendHeader(
+                "Content-Disposition",
+                "inline; filename=\"" + Path.GetFileName(filePath) + "\"");
+
+            Response.TransmitFile(filePath);
+
+            Response.End();
         }
     }
 }

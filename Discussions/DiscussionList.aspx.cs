@@ -60,7 +60,12 @@ public partial class Discussions_DiscussionList : Page
         ws.StageName, 
         ws.StageColor, 
         u.FullName AS CreatedByName,
-        (SELECT COUNT(*) FROM Comments WHERE DiscussionID=d.DiscussionID) AS ReplyCount
+        (
+    SELECT COUNT(*)
+    FROM DiscussionReplies dr
+    WHERE dr.DiscussionID = d.DiscussionID
+    AND dr.IsActive = 1
+) AS ReplyCount
         FROM Discussions d
         LEFT JOIN WorkflowStages ws ON d.CurrentStageID = ws.StageID
         LEFT JOIN Users u ON d.CreatedBy = u.UserID
@@ -72,7 +77,19 @@ public partial class Discussions_DiscussionList : Page
     AND
     (
         d.CreatedBy = " + userId + @"
+
         OR
+
+        EXISTS
+        (
+            SELECT 1
+            FROM DiscussionParticipants dp
+            WHERE dp.DiscussionID = d.DiscussionID
+            AND dp.UserID = " + userId + @"
+        )
+
+        OR
+
         EXISTS
         (
             SELECT 1

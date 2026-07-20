@@ -95,5 +95,29 @@ ORDER BY CreatedOn DESC";
             LoadNotifications();
         }
     }
+    protected string GetNotificationUrl(string entityType, object entityId)
+    {
+        if (entityId == DBNull.Value || entityId == null)
+            return "#";
+
+        switch (entityType)
+        {
+            case "Task":
+            case "Bug":
+                return "../Tasks/TaskDetail.aspx?id=" + entityId;
+
+            case "CR":
+                return "../Projects/CRDetail.aspx?id=" + entityId;
+
+            case "Meeting":
+                return "../MeetingMinutes/MeetingDetail.aspx?id=" + entityId;
+
+            case "Discussion":
+                return "../Discussions/DiscussionDetail.aspx?id=" + entityId;
+
+            default:
+                return "#";
+        }
+    }
 }
 

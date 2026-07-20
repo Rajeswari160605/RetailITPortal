@@ -130,6 +130,7 @@
         </div>
     </div>
 
+       
     <!-- Recent CRs -->
     <div class="col-lg-6">
         <div class="card h-100">
@@ -173,50 +174,104 @@
         </div>
     </div>
 
-    <!-- CR Stage Distribution Chart -->
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header"><i class="fas fa-chart-pie text-info me-2"></i>CR Stage Distribution</div>
-            <div class="card-body">
-                <canvas id="crStageChart" height="220"></canvas>
-            </div>
+            <!-- Team Work Progress -->
+<div class="col-lg-12">
+    <div class="card">
+        <div class="card-header justify-content-between">
+            <span>
+                <i class="fas fa-users text-primary me-2"></i>
+                Team Work Progress
+            </span>
+
+            <a href="../Tasks/TaskList.aspx"
+               class="btn btn-sm btn-outline-primary">
+                View All
+            </a>
+        </div>
+
+        <div class="card-body p-0">
+
+         <asp:GridView
+                ID="gvTeamWork"
+                runat="server"
+                AutoGenerateColumns="False"
+                CssClass="table table-hover mb-0"
+                GridLines="None"
+                EmptyDataText="<div class='empty-state'><i class='fas fa-users'></i><p>No active team work.</p></div>">
+
+               <Columns>
+
+    <asp:TemplateField HeaderText="Main Task">
+    <ItemTemplate>
+
+        <strong>
+            <%# Eval("TaskTitle") %>
+        </strong>
+
+        <br />
+
+        <small class="text-muted">
+            <%# Eval("TaskNumber") %>
+        </small>
+
+    </ItemTemplate>
+</asp:TemplateField>
+
+    <asp:BoundField
+        DataField="AssignedToName"
+        HeaderText="Team Member" />
+
+    <asp:BoundField
+        DataField="SubTaskTitle"
+        HeaderText="Sub Task" />
+
+    <asp:BoundField
+        DataField="DueDate"
+        HeaderText="Due Date"
+        DataFormatString="{0:dd-MMM-yyyy}" />
+
+    <asp:TemplateField HeaderText="Status">
+    <ItemTemplate>
+
+        <span class='badge <%#
+            Eval("Status").ToString() == "Completed"
+                ? "bg-success"
+            : Eval("Status").ToString() == "In Progress"
+                ? "bg-primary"
+            : Eval("Status").ToString() == "Pending"
+                ? "bg-warning text-dark"
+            : "bg-secondary"
+        %>'>
+
+            <%# Eval("Status") %>
+
+        </span>
+
+    </ItemTemplate>
+</asp:TemplateField>
+    <asp:TemplateField HeaderText="Action">
+        <ItemTemplate>
+
+            <a href='../Tasks/TaskDetail.aspx?id=<%# Eval("TaskID") %>'
+               class="btn btn-sm btn-outline-primary">
+
+                Open
+
+            </a>
+
+        </ItemTemplate>
+    </asp:TemplateField>
+
+</Columns>
+
+            </asp:GridView>
+           
+
         </div>
     </div>
+</div>
 
-    <!-- Weekly Activity -->
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header"><i class="fas fa-chart-bar text-success me-2"></i>Weekly Activity</div>
-            <div class="card-body">
-                <canvas id="weeklyChart" height="220"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Rollout Summary -->
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header"><i class="fas fa-store text-warning me-2"></i>Latest Rollout Status</div>
-            <div class="card-body p-0">
-                <asp:Repeater ID="rptRolloutSummary" runat="server">
-                    <HeaderTemplate><ul class="list-group list-group-flush"></HeaderTemplate>
-                    <ItemTemplate>
-                        <li class="list-group-item d-flex justify-content-between align-items-center py-2" style="font-size:.8rem">
-                            <span><%# Eval("StageName") %></span>
-                            <span class="badge rounded-pill" style="background:<%# Eval("StageColor") %>"><%# Eval("StoreCount") %></span>
-                        </li>
-                    </ItemTemplate>
-                    <FooterTemplate></ul></FooterTemplate>
-                </asp:Repeater>
-                <asp:Label ID="lblNoRollout" runat="server" Visible="false"
-                    CssClass="empty-state d-block p-3 text-muted text-center" style="font-size:.8rem">
-                    No active rollout plans.
-                </asp:Label>
-            </div>
-        </div>
-    </div>
-
-    <!-- Recent Meetings -->
+        <!-- Recent Meetings -->
     <div class="col-lg-6">
         <div class="card">
             <div class="card-header justify-content-between">
@@ -265,9 +320,18 @@
                         <asp:TemplateField HeaderText="Discussion">
                             <ItemTemplate>
                                 <a href="../Discussions/DiscussionDetail.aspx?id=<%# Eval("DiscussionID") %>">
-                                    <strong><%# Eval("DiscNumber") %></strong><br/>
-                                    <small style="color:#555"><%# Eval("DiscTitle") %></small>
-                                </a>
+    <strong><%# Eval("DiscNumber") %></strong><br/>
+
+    <small style="color:#555">
+        <%# Eval("DiscTitle") %>
+    </small>
+
+    <br />
+
+    <small class="text-muted">
+        <%# Convert.ToDateTime(Eval("CreatedOn")).ToString("dd MMM yyyy, hh:mm tt") %>
+    </small>
+</a>
                             </ItemTemplate>
                         </asp:TemplateField>
                         <asp:TemplateField HeaderText="Category">
@@ -284,7 +348,54 @@
         </div>
     </div>
 
+
+    <!-- CR Stage Distribution Chart -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-chart-pie text-info me-2"></i>CR Stage Distribution</div>
+            <div class="card-body">
+                <canvas id="crStageChart" height="220"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Activity -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-chart-bar text-success me-2"></i>Weekly Activity</div>
+            <div class="card-body">
+                <canvas id="weeklyChart" height="220"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rollout Summary -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-store text-warning me-2"></i>Latest Rollout Status</div>
+            <div class="card-body p-0">
+                <asp:Repeater ID="rptRolloutSummary" runat="server">
+                    <HeaderTemplate><ul class="list-group list-group-flush"></HeaderTemplate>
+                    <ItemTemplate>
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-2" style="font-size:.8rem">
+                            <span><%# Eval("StageName") %></span>
+                            <span class="badge rounded-pill" style="background:<%# Eval("StageColor") %>"><%# Eval("StoreCount") %></span>
+                        </li>
+                    </ItemTemplate>
+                    <FooterTemplate></ul></FooterTemplate>
+                </asp:Repeater>
+                <asp:Label ID="lblNoRollout" runat="server" Visible="false"
+                    CssClass="empty-state d-block p-3 text-muted text-center" style="font-size:.8rem">
+                    No active rollout plans.
+                </asp:Label>
+            </div>
+        </div>
+    </div>
+
 </div>
+
+    
+
 
 </asp:Content>
 

@@ -103,7 +103,22 @@
 
     <!-- ACTION ITEMS -->
     <div class="card shadow-sm mb-4">
-      <div class="card-header fw-semibold">Action Items</div>
+     <div class="card-header d-flex justify-content-between align-items-center">
+
+    <span class="fw-semibold">
+        Action Items
+    </span>
+
+    <a href='CreateActionItem.aspx?meetingid=<%= _meetingId %>'
+       class="btn btn-sm btn-primary">
+
+        <i class="bi bi-plus"></i>
+
+        Add Action Item
+
+    </a>
+
+</div>
 
       <div class="card-body p-0">
         <asp:GridView ID="gvActionItems" runat="server"
@@ -122,6 +137,18 @@
                 </span>
               </ItemTemplate>
             </asp:TemplateField>
+              <asp:TemplateField HeaderText="Action">
+    <ItemTemplate>
+
+        <a href='EditActionItem.aspx?id=<%# Eval("ActionID") %>'
+           class="btn btn-sm btn-outline-primary">
+
+            Edit
+
+        </a>
+
+    </ItemTemplate>
+</asp:TemplateField>
 
           </Columns>
 

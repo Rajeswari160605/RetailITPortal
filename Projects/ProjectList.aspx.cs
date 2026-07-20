@@ -74,8 +74,20 @@ sql += " AND d.DepartmentName='" +
         sql += " ORDER BY p.CreatedOn DESC";
 
         DataTable dt = DatabaseHelper.ExecuteDataTable(sql);
-        rptProjects.DataSource = dt;
-        rptProjects.DataBind();
+
+        if (dt.Rows.Count == 0)
+        {
+            rptProjects.Visible = false;
+            pnlNoProjects.Visible = true;
+        }
+        else
+        {
+            rptProjects.Visible = true;
+            pnlNoProjects.Visible = false;
+
+            rptProjects.DataSource = dt;
+            rptProjects.DataBind();
+        }
     }
 
     protected void btnFilter_Click(object sender, EventArgs e) { LoadProjects(); }

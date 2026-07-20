@@ -11,35 +11,128 @@
 
 
     <!-- HEADER -->
-    <div class="d-flex justify-content-between mb-3">
-        <h3><asp:Literal ID="litTaskNumber" runat="server" /></h3>
+   <div class="d-flex justify-content-between align-items-start mb-3">
+       
+    <div class="d-flex align-items-center gap-2">
 
-        <div>
-            <asp:HyperLink ID="lnkEdit" runat="server" CssClass="btn btn-primary btn-sm">Edit</asp:HyperLink>
-            <a href="/Tasks/TaskList.aspx" class="btn btn-secondary btn-sm">Back</a>
-        </div>
+        <h3 class="mb-0">
+            <asp:Literal ID="litTaskNumber" runat="server" />
+        </h3>
+
+        <asp:Literal ID="litWorkItemBadge" runat="server" />
+
     </div>
+
+    <div>
+        <asp:HyperLink ID="lnkEdit" runat="server"
+            CssClass="btn btn-primary btn-sm">
+            Edit
+        </asp:HyperLink>
+
+        <a href="/Tasks/TaskList.aspx"
+           class="btn btn-secondary btn-sm">
+            Back
+        </a>
+    </div>
+
+</div>
 
     <!-- TASK INFO -->
     <div class="card mb-3">
         <div class="card-header">Task Info</div>
         <div class="card-body">
 
-            <h5><asp:Literal ID="litTitle" runat="server" /></h5>
+           <div class="d-flex justify-content-between align-items-start mb-3">
 
-            <p><asp:Literal ID="litDescription" runat="server" /></p>
+    <div class="flex-grow-1">
 
+        <div class="text-muted small fw-semibold mb-1">
+            Title
+        </div>
+
+        <h4 class="mb-0">
+            <asp:Literal ID="litTitle" runat="server" />
+        </h4>
+
+    </div>
+
+</div>
+     <div class="mb-3">
+    <div class="text-muted small">Origin</div>
+    <div class="fw-bold">
+        <asp:HyperLink ID="lnkOrigin" runat="server"
+            CssClass="text-decoration-none fw-bold" />
+    </div>
+</div>
+
+<div class="mb-4">
+
+    <div class="text-muted small fw-semibold mb-1">
+        Description
+    </div>
+
+    <p class="mb-0">
+        <asp:Literal ID="litDescription" runat="server" />
+    </p>
+
+</div>
             <div class="row">
-                <div class="col-md-4">Type: <asp:Literal ID="litTaskType" runat="server" /></div>
-                <div class="col-md-4">Assigned: <asp:Literal ID="litAssignee" runat="server" /></div>
-                <div class="col-md-4">Department: <asp:Literal ID="litDept" runat="server" /></div>
-                <div class="col-md-4">Due: <asp:Literal ID="litDueDate" runat="server" /></div>
-                <div class="col-md-4">Estimated: <asp:Literal ID="litEstHours" runat="server" /></div>
-                <div class="col-md-4">Actual: <asp:Literal ID="litActualHours" runat="server" /></div>
-                <div class="col-md-4">Project: <asp:Literal ID="litProject" runat="server" /></div>
-                <div class="col-md-4">Created By: <asp:Literal ID="litCreatedBy" runat="server" /></div>
-                <div class="col-md-4">Created: <asp:Literal ID="litCreatedDate" runat="server" /></div>
-            </div>
+
+    <!-- Row 1 -->
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Work Item</div>
+        <div class="fw-bold"><asp:Literal ID="litWorkItemType" runat="server" /></div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Task Category</div>
+        <div class="fw-bold"><asp:Literal ID="litTaskType" runat="server" /></div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Assigned To</div>
+        <div class="fw-bold"><asp:Literal ID="litAssignee" runat="server" /></div>
+    </div>
+
+    <!-- Row 2 -->
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Project</div>
+        <div class="fw-bold"><asp:Literal ID="litProject" runat="server" /></div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Department</div>
+        <div class="fw-bold"><asp:Literal ID="litDept" runat="server" /></div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Due Date</div>
+        <div class="fw-bold"><asp:Literal ID="litDueDate" runat="server" /></div>
+    </div>
+
+    <!-- Row 3 -->
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Estimated Hours</div>
+        <div class="fw-bold"><asp:Literal ID="litEstHours" runat="server" /></div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Actual Hours</div>
+        <div class="fw-bold"><asp:Literal ID="litActualHours" runat="server" /></div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="text-muted small">Created</div>
+        <div class="fw-bold"><asp:Literal ID="litCreatedDate" runat="server" /></div>
+    </div>
+
+    <!-- Row 4 -->
+    <div class="col-md-4">
+        <div class="text-muted small">Created By</div>
+        <div class="fw-bold"><asp:Literal ID="litCreatedBy" runat="server" /></div>
+    </div>
+
+</div>
 
         </div>
     </div>
@@ -128,7 +221,7 @@
     Text="Download"
     CssClass="btn btn-sm btn-success"
     CommandName="Download"
-    CommandArgument='<%# Eval("FilePath") %>' />
+  CommandArgument='<%# Eval("FilePath") + "|" + Eval("OriginalFileName") %>' />
 
                     </ItemTemplate>
 
@@ -299,51 +392,84 @@
 
         </div>
 
-        <div class="mb-3">
+       <div class="row">
 
-            <label>Priority</label>
+    <!-- Priority -->
+    <div class="col-md-6 mb-3">
 
-            <asp:DropDownList
-                ID="ddlEditPriority"
-                runat="server"
-                CssClass="form-select">
+        <label class="form-label fw-semibold">
+            Priority
+        </label>
 
-                <asp:ListItem>Low</asp:ListItem>
-                <asp:ListItem>Medium</asp:ListItem>
-                <asp:ListItem>High</asp:ListItem>
-                <asp:ListItem>Critical</asp:ListItem>
+        <asp:DropDownList
+            ID="ddlEditPriority"
+            runat="server"
+            CssClass="form-select">
 
-            </asp:DropDownList>
-            
-<asp:DropDownList
-    ID="ddlEditStatus"
-    runat="server"
-    CssClass="form-select">
+            <asp:ListItem>Low</asp:ListItem>
+            <asp:ListItem>Medium</asp:ListItem>
+            <asp:ListItem>High</asp:ListItem>
+            <asp:ListItem>Critical</asp:ListItem>
 
-    <asp:ListItem>Pending</asp:ListItem>
+        </asp:DropDownList>
 
-    <asp:ListItem>In Progress</asp:ListItem>
+    </div>
 
-    <asp:ListItem>Completed</asp:ListItem>
+    <!-- Status -->
+    <div class="col-md-6 mb-3">
 
-</asp:DropDownList>
+        <label class="form-label fw-semibold">
+            Status
+        </label>
 
+        <asp:DropDownList
+            ID="ddlEditStatus"
+            runat="server"
+            CssClass="form-select">
 
+            <asp:ListItem>Pending</asp:ListItem>
+            <asp:ListItem>In Progress</asp:ListItem>
+            <asp:ListItem>Completed</asp:ListItem>
 
+        </asp:DropDownList>
 
-        </div>
+    </div>
 
-        <div class="mb-3">
+</div>
 
-            <label>Due Date</label>
+<div class="row">
 
-            <asp:TextBox
-                ID="txtEditDueDate"
-                runat="server"
-                TextMode="Date"
-                CssClass="form-control" />
+    <!-- Due Date -->
+    <div class="col-md-6 mb-3">
 
-        </div>
+        <label class="form-label fw-semibold">
+            Due Date
+        </label>
+
+        <asp:TextBox
+            ID="txtEditDueDate"
+            runat="server"
+            TextMode="Date"
+            CssClass="form-control" />
+
+    </div>
+
+    <!-- Assigned To -->
+    <div class="col-md-6 mb-3">
+
+        <label class="form-label fw-semibold">
+            Assigned To
+        </label>
+
+        <asp:DropDownList
+            ID="ddlEditAssignedTo"
+            runat="server"
+            CssClass="form-select">
+        </asp:DropDownList>
+
+    </div>
+
+</div>
         <hr />
 
 <h5>SubTask Documents</h5>
@@ -405,7 +531,7 @@
 
 <br />
 
-<label>Add More Documents</label>
+<label>Add Documents</label>
 
 <asp:FileUpload
     ID="fuEditSubTaskDocuments"
@@ -413,14 +539,28 @@
     AllowMultiple="true"
     CssClass="form-control" />
 
-        <asp:Button
-            ID="btnUpdateSubTask"
-            runat="server"
-            Text="Update SubTask"
-            CssClass="btn btn-success"
-            OnClick="btnUpdateSubTask_Click" />
 
+
+<!-- Selected Files -->
+
+       
     </div>
+
+
+
+<br />
+
+<div class="mt-3 text-start">
+    <asp:Button
+        ID="btnUpdateSubTask"
+        runat="server"
+        Text="Update SubTask"
+        CssClass="btn btn-success px-4"
+        Style="min-width:180px;"
+        OnClick="btnUpdateSubTask_Click" />
+</div>
+
+    
 
 </asp:Panel>
 
@@ -538,20 +678,74 @@
             <Columns>
 
                 <asp:BoundField
-                    DataField="BugID"
-                    HeaderText="Bug #" />
+                   DataField="BugNumber"
+                   HeaderText="Bug #" />
 
                 <asp:BoundField
                     DataField="BugTitle"
                     HeaderText="Bug Title" />
 
-                <asp:BoundField
-                    DataField="Priority"
-                    HeaderText="Priority" />
+                 <asp:TemplateField HeaderText="Priority">
+    <ItemTemplate>
+
+        <span class='<%#
+            Eval("Priority").ToString() == "Critical" ? "badge bg-danger" :
+            Eval("Priority").ToString() == "High" ? "badge bg-warning text-dark" :
+            Eval("Priority").ToString() == "Medium" ? "badge bg-info text-dark" :
+            "badge bg-success"
+        %>'>
+
+            <%# Eval("Priority") %>
+
+        </span>
+
+    </ItemTemplate>
+</asp:TemplateField>
 
                 <asp:BoundField
-                    DataField="Status"
-                    HeaderText="Status" />
+                     DataField="AssignedTo"
+                     HeaderText="Assigned To" />
+
+                <asp:BoundField
+    DataField="DueDate"
+    HeaderText="Due Date"
+    DataFormatString="{0:dd-MMM-yyyy}"
+    HtmlEncode="false" />
+
+                <asp:TemplateField HeaderText="Status">
+    <ItemTemplate>
+
+        <span class='<%#
+            Eval("Status").ToString() == "Open" ? "badge bg-info" :
+            Eval("Status").ToString() == "Assigned" ? "badge bg-primary" :
+            Eval("Status").ToString() == "In Progress" ? "badge bg-warning text-dark" :
+            Eval("Status").ToString() == "Under Review" ? "badge bg-purple" :
+            Eval("Status").ToString() == "Completed" ? "badge bg-success" :
+            Eval("Status").ToString() == "On Hold" ? "badge bg-secondary" :
+            Eval("Status").ToString() == "Cancelled" ? "badge bg-danger" :
+            "badge bg-light text-dark"
+        %>'>
+
+            <%# Eval("Status") %>
+
+        </span>
+
+    </ItemTemplate>
+</asp:TemplateField>
+
+                <asp:TemplateField HeaderText="Action">
+    <ItemTemplate>
+
+        <asp:HyperLink
+            ID="lnkViewBug"
+            runat="server"
+            Text="View"
+            CssClass="btn btn-sm btn-outline-primary"
+            NavigateUrl='<%# "~/Tasks/TaskDetail.aspx?id=" + Eval("BugTaskID") %>'>
+        </asp:HyperLink>
+
+    </ItemTemplate>
+</asp:TemplateField>
 
             </Columns>
 
@@ -565,5 +759,11 @@
 
 
 </div>
+
+</asp:Content>
+<asp:Content ID="Content2"
+    ContentPlaceHolderID="Scripts"
+    runat="server">
+
 
 </asp:Content>

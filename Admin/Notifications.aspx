@@ -43,7 +43,9 @@
 
             <ItemTemplate>
 
-                <div class='list-group-item list-group-item-action <%# Convert.ToBoolean(Eval("IsRead")) ? "" : "list-group-item-light fw-semibold" %>'>
+                <div class='list-group-item list-group-item-action <%# Convert.ToBoolean(Eval("IsRead")) ? "" : "list-group-item-light fw-semibold" %>'
+     onclick="window.location='<%# GetNotificationUrl(Eval("EntityType").ToString(), Eval("EntityID")) %>'"
+     style="cursor:pointer;">
 
                     <div class="d-flex justify-content-between align-items-start">
 
@@ -58,8 +60,11 @@
                             </div>
 
                             <p class="mb-1 text-muted small">
-                                <%# Eval("Message") %>
-                            </p>
+                             <a href='<%# GetNotificationUrl(Eval("EntityType").ToString(), Eval("EntityID")) %>'
+                             class="text-decoration-none text-reset">
+                             <%# Eval("Message") %>
+                             </a>
+                           </p>
 
                             <small class="text-muted">
                                 <%# Eval("CreatedOn") %>

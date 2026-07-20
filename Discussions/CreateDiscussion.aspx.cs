@@ -60,6 +60,7 @@ DataTable depts = DatabaseHelper.ExecuteDataTable(
     Description,
     Category,
     ProjectID,
+    CRID,
     CreatedBy,
     WorkflowTypeID,
     CurrentStageID,
@@ -74,6 +75,7 @@ VALUES
     @Desc,
     @Priority,
     @ProjID,
+    @CRID,
     @CreatedBy,
     4,
     @StageID,
@@ -92,15 +94,59 @@ SELECT SCOPE_IDENTITY();";
     DatabaseHelper.Param("@Priority", ddlPriority.SelectedValue),
    
     DatabaseHelper.NullableParam("@ProjID", ddlProject.SelectedValue),
-   
+    DatabaseHelper.NullableParam("@CRID", ddlCR.SelectedValue),
+
+
     DatabaseHelper.Param("@StageID", stageId),
     DatabaseHelper.Param("@CreatedBy", userId)
 };
 
             int discId = DatabaseHelper.InsertAndGetId(sql, p);
 
-            // Tag participants
+            // ================= SAVE PARTICIPANTS =================
 
+            foreach (ListItem item in cblParticipants.Items)
+            {
+                if (item.Selected)
+                {
+                    // Save participant
+                    DatabaseHelper.ExecuteNonQuery(
+                        @"INSERT INTO DiscussionParticipants
+            (
+                DiscussionID,
+                UserID,
+                AddedOn
+            )
+            VALUES
+            (
+                @DiscussionID,
+                @UserID,
+                GETDATE()
+            )",
+                        new List<System.Data.SqlClient.SqlParameter>
+                        {
+                DatabaseHelper.Param("@DiscussionID", discId),
+                DatabaseHelper.Param("@UserID", item.Value)
+                        });
+
+                    // Notify participant
+                    int participantId = Convert.ToInt32(item.Value);
+
+                    // Don't notify the creator
+                    if (participantId != userId)
+                    {
+                        NotificationHelper.Create(
+                            participantId,
+                            "New Discussion",
+                            "You have been added to discussion: " +
+                            txtTitle.Text.Trim(),
+                            "Discussion",
+                            discId);
+                    }
+                }
+            }
+
+            // Audit
             AuditHelper.Log(
                 userId,
                 "CREATE",

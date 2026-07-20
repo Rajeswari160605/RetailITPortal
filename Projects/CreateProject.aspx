@@ -240,6 +240,174 @@
 <asp:HiddenField
     ID="hfApplicationSummary"
     runat="server" />
+        <asp:Panel ID="pnlExistingDocuments"
+    runat="server"
+    Visible="false"
+    CssClass="mb-4">
+
+    <div class="card">
+
+        <div class="card-header">
+            <strong>Existing Documents</strong>
+        </div>
+
+        <div class="card-body">
+
+           <asp:GridView
+    ID="gvProjectDocuments"
+    runat="server"
+    AutoGenerateColumns="false"
+    CssClass="table table-bordered table-hover"
+    OnRowCommand="gvProjectDocuments_RowCommand">
+
+                <Columns>
+
+                    <asp:BoundField
+                        DataField="OriginalFileName"
+                        HeaderText="File Name" />
+
+                    <asp:BoundField
+                        DataField="UploadedOn"
+                        HeaderText="Uploaded On"
+                        DataFormatString="{0:dd-MMM-yyyy HH:mm}" />
+
+                    <asp:BoundField
+                        DataField="FileType"
+                        HeaderText="Type" />
+
+                    <asp:BoundField
+                        DataField="FileSize"
+                        HeaderText="Size (Bytes)" />
+
+                    <asp:TemplateField HeaderText="Action">
+
+                        <ItemTemplate>
+
+                            <asp:LinkButton
+                                ID="btnView"
+                                runat="server"
+                                Text="View"
+                                CssClass="btn btn-sm btn-info me-1"
+                                CommandName="View"
+                                 CausesValidation="false"
+                                CommandArgument='<%# Eval("DocumentID") %>' />
+
+                            <asp:LinkButton
+                                ID="btnDownload"
+                                runat="server"
+                                Text="Download"
+                                CssClass="btn btn-sm btn-success me-1"
+                                CommandName="Download"
+                                 CausesValidation="false"
+                                CommandArgument='<%# Eval("DocumentID") %>' />
+
+                            <asp:LinkButton
+    ID="btnDelete"
+    runat="server"
+    Text="Delete"
+    CommandName="Delete"
+    CommandArgument='<%# Eval("DocumentID") %>'
+    CausesValidation="false"
+    OnClientClick="return confirm('Delete this document?');" />
+
+                        </ItemTemplate>
+
+                    </asp:TemplateField>
+
+                </Columns>
+
+            </asp:GridView>
+
+        </div>
+
+    </div>
+
+</asp:Panel>
+        <!-- ========================================== -->
+<!-- PROJECT DOCUMENTS -->
+<!-- ========================================== -->
+
+<div class="col-12 mt-4">
+
+    <div class="card">
+
+        <div class="card-header">
+
+            <strong>
+                Project Documents
+                (<span id="documentCount">0</span>)
+            </strong>
+
+        </div>
+
+        <div class="card-body">
+
+            <div class="row">
+
+                <div class="col-md-6">
+
+                    <asp:FileUpload
+                        ID="fuProjectDocuments"
+                        runat="server"
+                        CssClass="form-control"
+                        AllowMultiple="true" />
+                    <asp:FileUpload
+    ID="fuProjectDocumentsMore"
+    runat="server"
+    AllowMultiple="true"
+    Style="display:none;" />
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <button
+                        type="button"
+                        id="btnAddMoreFiles"
+                        class="btn btn-secondary">
+
+                        Add More Files
+
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btnAttachFiles"
+                        class="btn btn-primary">
+
+                        Attach Files
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <hr />
+
+            <h6>Selected Files</h6>
+
+            <div id="selectedFilesContainer">
+
+                <em>No files selected.</em>
+
+            </div>
+
+            <hr />
+
+            <h6>Attached Documents</h6>
+
+            <div id="attachedDocumentsContainer">
+
+                <em>No documents attached.</em>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
       <div class="col-12 text-end">
         <a href="ProjectList.aspx" class="btn btn-secondary me-2">Cancel</a>
         <asp:Button ID="btnSave" runat="server" Text="Save Project" CssClass="btn btn-primary px-4" OnClick="btnSave_Click" />
@@ -251,7 +419,7 @@
 <asp:Content ID="Content2" ContentPlaceHolderID="Scripts" runat="server">
 
 <script>
-
+    var selectedFiles = [];
     $(function () {
 
         // ==========================
@@ -663,6 +831,166 @@
             UpdateSummaryJson();
 
         });
+        // ====================================
+        // ADD MORE FILES BUTTON
+        // ====================================
+
+        $("#btnAddMoreFiles").click(function () {
+
+            $('#<%= fuProjectDocumentsMore.ClientID %>').click();
+
+        });
+        // ====================================
+        // CHOOSE FILES
+        // ====================================
+
+        $('#<%= fuProjectDocuments.ClientID %>').change(function () {
+
+            selectedFiles = [];
+
+            for (var i = 0; i < this.files.length; i++) {
+
+                selectedFiles.push(this.files[i]);
+
+            }
+
+            renderSelectedFiles();
+
+        });
+        // ====================================
+        // ADD MORE FILES
+        // ====================================
+
+        $('#<%= fuProjectDocumentsMore.ClientID %>').change(function () {
+
+            for (var i = 0; i < this.files.length; i++) {
+
+                var newFile = this.files[i];
+
+                // Check duplicate file
+                var exists = false;
+
+                for (var j = 0; j < selectedFiles.length; j++) {
+
+                    if (
+                        selectedFiles[j].name === newFile.name &&
+                        selectedFiles[j].size === newFile.size
+                    ) {
+                        exists = true;
+                        break;
+                    }
+                }
+
+                if (!exists) {
+
+                    selectedFiles.push(newFile);
+
+                }
+                else {
+
+                    alert('"' + newFile.name + '" is already attached.');
+
+                }
+
+            }
+
+            renderSelectedFiles();
+
+        });
+        // ====================================
+        // SHOW SELECTED FILES
+        // ====================================
+
+        function renderSelectedFiles() {
+
+            var container = $("#selectedFilesContainer");
+
+            container.empty();
+
+            if (selectedFiles.length == 0) {
+
+                container.html("<em>No files selected.</em>");
+
+                $("#documentCount").text("0");
+
+                return;
+            }
+
+            $("#documentCount").text(selectedFiles.length);
+
+            $.each(selectedFiles, function (index, file) {
+
+                container.append(
+
+                    '<div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">' +
+
+                    '<span>' + file.name + '</span>' +
+
+                    '<button type="button" class="btn btn-sm btn-danger btnRemoveFile" data-index="' + index + '">Remove</button>' +
+
+                    '</div>'
+
+                );
+
+            });
+
+        }
+        // ====================================
+        // LOAD ATTACHED FILES
+        // ====================================
+
+        function loadAttachedFiles() {
+
+            $.get("CreateProject.aspx?action=gettempfiles", function (files) {
+
+                var html = "";
+
+                if (files.length == 0) {
+
+                    $("#attachedDocumentsContainer").html("<em>No documents attached.</em>");
+
+                    return;
+                }
+
+                files.forEach(function (file) {
+
+                    html +=
+                        '<div class="border rounded p-2 mb-2">' +
+
+                        '<div class="d-flex justify-content-between align-items-center">' +
+
+                        '<span><i class="fas fa-file me-2"></i>' +
+                        file +
+                        '</span>' +
+
+                        '<button class="btn btn-sm btn-danger btnRemoveTempFile" data-file="' + file + '">' +
+                        'Remove' +
+                        '</button>' +
+
+                        '</div>' +
+
+                        '</div>';
+
+                });
+
+                $("#attachedDocumentsContainer").html(html);
+
+            });
+
+        }
+        // ====================================
+        // REMOVE SELECTED FILE
+        // ====================================
+
+        $(document).on("click", ".btnRemoveFile", function () {
+
+            var index = $(this).data("index");
+
+            selectedFiles.splice(index, 1);
+
+            renderSelectedFiles();
+
+        });
         // ==========================
         // LOAD SUMMARY WHEN EDITING
         // ==========================
@@ -704,6 +1032,60 @@
             });
 
         }
+        // ====================================
+        // ATTACH FILES
+        // ====================================
+
+        $("#btnAttachFiles").click(function () {
+
+            if (selectedFiles.length == 0) {
+
+                alert("Please select at least one file.");
+
+                return;
+            }
+
+            var formData = new FormData();
+
+            for (var i = 0; i < selectedFiles.length; i++) {
+
+                formData.append("files", selectedFiles[i]);
+
+            }
+
+            $.ajax({
+
+                url: "CreateProject.aspx?action=uploadtemp",
+
+                type: "POST",
+
+                data: formData,
+
+                processData: false,
+
+                contentType: false,
+
+                success: function () {
+
+                    selectedFiles = [];
+
+                    renderSelectedFiles();
+
+                    loadAttachedFiles();
+
+                },
+
+                error: function (xhr) {
+
+                    alert("AJAX Error");
+
+                    console.log(xhr.responseText);
+
+                }
+
+            });
+
+        });
     });
 
 </script>

@@ -50,27 +50,77 @@
         </asp:CheckBoxList>
       </div>
 
-      <!-- Action Items Section -->
-      <div class="col-12 mt-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h6 class="mb-0 fw-semibold">Action Items</h6>
-          <button type="button" class="btn btn-outline-primary btn-sm" onclick="addActionItem()"><i class="bi bi-plus me-1"></i>Add Item</button>
-        </div>
-        <div id="actionItemsContainer">
-          <div class="row g-2 mb-2 action-item-row">
-            <div class="col-md-5"><input type="text" name="aiTitle[]" class="form-control form-control-sm" placeholder="Action item description" /></div>
-            <div class="col-md-3"><select name="aiAssignee[]" class="form-select form-select-sm ai-assignee">
-              <asp:Literal ID="litAssigneeOptions" runat="server" />
-            </select></div>
-            <div class="col-md-3"><input type="date" name="aiDue[]" class="form-control form-control-sm" /></div>
-            <div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)"><i class="bi bi-trash"></i></button></div>
-          </div>
-        </div>
-        <asp:HiddenField ID="hdnActionItems" runat="server" />
-      </div>
+    <!-- Action Items Section -->
+<asp:Panel ID="pnlActionItems" runat="server">
 
+    <div class="col-12 mt-3">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0 fw-semibold">Action Items</h6>
+
+            <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                onclick="addActionItem()">
+                <i class="bi bi-plus me-1"></i>Add Item
+            </button>
+        </div>
+
+        <asp:Literal ID="litExistingActionItems" runat="server"></asp:Literal>
+
+        <div id="actionItemsContainer">
+
+            <div class="row g-2 mb-2 action-item-row">
+
+                <input type="hidden"
+                    class="ai-id"
+                    value="0" />
+
+                <div class="col-md-5">
+                    <input type="text"
+                        name="aiTitle[]"
+                        class="form-control form-control-sm"
+                        placeholder="Action item description" />
+                </div>
+
+                <div class="col-md-3">
+                    <select name="aiAssignee[]"
+                        class="form-select form-select-sm ai-assignee">
+                        <asp:Literal ID="litAssigneeOptions" runat="server" />
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <input type="date"
+                        name="aiDue[]"
+                        class="form-control form-control-sm" />
+                </div>
+
+                <div class="col-md-1">
+                    <button type="button"
+        class="btn btn-outline-danger btn-sm"
+        onclick="removeRow(this)">
+    Remove
+</button>
+                </div>
+
+            </div>
+
+        </div>
+
+        <asp:HiddenField
+            ID="hdnActionItems"
+            runat="server" />
+
+    </div>
+
+</asp:Panel>
       <div class="col-12 text-end mt-3">
-        <a href="MeetingList.aspx" class="btn btn-secondary me-2">Cancel</a>
+      <asp:HyperLink
+    ID="lnkCancel"
+    runat="server"
+    CssClass="btn btn-secondary me-2">
+    Cancel
+</asp:HyperLink>
        <asp:Button ID="btnSave"
     runat="server"
     Text="Save Meeting"
@@ -81,7 +131,12 @@
     </div>
   </div>
 </div>
+    
+
+    
 <script>
+    
+
 function addActionItem() {
     var c = document.getElementById('actionItemsContainer');
     var tmpl = c.querySelector('.action-item-row').cloneNode(true);
@@ -91,39 +146,44 @@ function addActionItem() {
 function removeRow(btn) {
     var rows = document.querySelectorAll('.action-item-row');
     if (rows.length > 1) btn.closest('.action-item-row').remove();
-}
-    $(function () {
+    }
+
+   /* $(function () {
 
         if (typeof $.fn.select2 !== 'undefined')
             $('.select2').select2({ width: '100%' });
 
-    });
+    });*/
 
     function saveActionItems() {
 
         var items = [];
 
-        $('.action-item-row').each(function () {
+        var rows = document.querySelectorAll('.action-item-row');
 
-            var t = $(this).find('[name="aiTitle[]"]').val();
-            var a = $(this).find('[name="aiAssignee[]"]').val();
-            var d = $(this).find('[name="aiDue[]"]').val();
+        rows.forEach(function (row) {
 
-            if (t && t.trim() !== '') {
+            var title = row.querySelector('[name="aiTitle[]"]').value;
+            var assignee = row.querySelector('[name="aiAssignee[]"]').value;
+            var due = row.querySelector('[name="aiDue[]"]').value;
+            var id = row.querySelector('.ai-id').value;
+
+            if (title.trim() !== "") {
 
                 items.push({
-                    title: t,
-                    assignee: a,
-                    due: d
+                    id: id,
+                    title: title,
+                    assignee: assignee,
+                    due: due
                 });
+
             }
+
         });
 
         document.getElementById('<%= hdnActionItems.ClientID %>').value =
-        JSON.stringify(items);
-
-  
-}
+           JSON.stringify(items);
+   }
 
 </script>
 </asp:Content>

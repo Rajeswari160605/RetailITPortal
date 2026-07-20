@@ -13,10 +13,23 @@ public partial class Projects_CRDetail : Page
     protected void Page_Load(object sender, EventArgs e)
     {
         AuthHelper.RequireAuth(this);
-        CRID = Utilities.SafeInt(Request.QueryString["id"], 0);
-        if (CRID == 0) Response.Redirect("ChangeRequestList.aspx");
 
-        if (!IsPostBack) LoadDetail();
+        CRID = Utilities.SafeInt(Request.QueryString["id"], 0);
+
+        if (CRID == 0)
+            Response.Redirect("ChangeRequestList.aspx");
+
+        if (!IsPostBack)
+        {
+            LoadDetail();
+
+            string tab = Request.QueryString["tab"];
+
+            if (!string.IsNullOrEmpty(tab))
+            {
+                ViewState["ActiveTab"] = tab;
+            }
+        }
     }
 
     private void LoadDetail()
@@ -109,10 +122,11 @@ ORDER BY
     {
         var dt = DatabaseHelper.ExecuteDataTable(@"
         SELECT
+  t.TaskID,
             t.TaskNumber AS BugNumber,
             t.TaskTitle AS BugTitle,
             t.Priority AS Severity,
-            t.TaskType AS BugType,
+            t.WorkItemType AS BugType,
             ws.StageName AS Status,
             u.FullName AS AssigneeName,
             t.CreatedOn AS ReportedOn
@@ -122,7 +136,7 @@ ORDER BY
         LEFT JOIN WorkflowStages ws
             ON t.CurrentStageID = ws.StageID
         WHERE t.CRID = @id
-          AND t.TaskType IN ('Bug','Issue')
+        AND t.WorkItemType IN ('Bug','Issue','Enhancement')
         ORDER BY t.CreatedOn DESC",
             new List<SqlParameter>
             {
@@ -203,8 +217,9 @@ ORDER BY
                 DatabaseHelper.Param("@eid", CRID),
                 DatabaseHelper.Param("@txt", txtComment.Text.Trim()),
                 DatabaseHelper.Param("@uid", AuthHelper.GetCurrentUserId(Session)) });
-        txtComment.Text = "";
-        LoadComments();
+        Response.Redirect(
+      "CRDetail.aspx?id=" + CRID +
+      "&tab=comments");
     }
 
     protected void btnSaveLog_Click(object sender, EventArgs e)
@@ -224,7 +239,9 @@ ORDER BY
         DatabaseHelper.ExecuteNonQuery(
             "UPDATE ChangeRequests SET ActualHours = ISNULL(ActualHours,0) + @h WHERE CRID=@id",
             new List<SqlParameter> { DatabaseHelper.Param("@h", h), DatabaseHelper.Param("@id", CRID) });
-        LoadTimeLogs();
+        Response.Redirect(
+    "CRDetail.aspx?id=" + CRID +
+    "&tab=timelogs");
     }
 
     protected void btnAddBug_Click(object sender, EventArgs e)

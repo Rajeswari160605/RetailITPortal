@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.IO;
 using System.Web;
+using System.Web.Script.Serialization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using System.Web.UI.WebControls.WebParts;
@@ -29,9 +30,139 @@ public partial class Tasks_TaskDetail : Page
                 return;
             }
 
+            // ==========================================
+            // TEMP FILE UPLOAD
+            // ==========================================
+
+            // ⬇⬇ PASTE YOUR ENTIRE uploadtemp CODE HERE ⬇⬇
+
+            if (Request.QueryString["action"] == "uploadtemp")
+            {
+                string tempFolderName = "";
+
+                if (Session["EditSubTaskTempFolder"] == null)
+                {
+                    tempFolderName = Guid.NewGuid().ToString();
+                    Session["EditSubTaskTempFolder"] = tempFolderName;
+                }
+                else
+                {
+                    tempFolderName = Session["EditSubTaskTempFolder"].ToString();
+                }
+
+                string tempFolderPath = Path.Combine(
+                    Server.MapPath("~/Uploads/Temp"),
+                    tempFolderName);
+
+                if (!Directory.Exists(tempFolderPath))
+                {
+                    Directory.CreateDirectory(tempFolderPath);
+                }
+
+                for (int i = 0; i < Request.Files.Count; i++)
+                {
+                    HttpPostedFile postedFile = Request.Files[i];
+
+                    if (postedFile == null || postedFile.ContentLength == 0)
+                        continue;
+
+                    string fileName = Path.GetFileName(postedFile.FileName);
+
+                    string destination = Path.Combine(tempFolderPath, fileName);
+
+                    if (File.Exists(destination))
+                    {
+                        string extension = Path.GetExtension(fileName);
+
+                        fileName =
+
+                            Path.GetFileNameWithoutExtension(fileName)
+                            + "_"
+                            + DateTime.Now.ToString("yyyyMMddHHmmssfff")
+                            + extension;
+
+                        destination = Path.Combine(tempFolderPath, fileName);
+                    }
+
+                    postedFile.SaveAs(destination);
+                }
+
+                Response.Clear();
+                Response.Write("SUCCESS");
+                Response.End();
+                return;
+            }
+
+            // ==========================================
+            // GET TEMP FILES
+            // ==========================================
+
+            if (Request.QueryString["action"] == "gettempfiles")
+            {
+                string tempFolderName = "";
+
+                if (Session["EditSubTaskTempFolder"] != null)
+                {
+                    tempFolderName = Session["EditSubTaskTempFolder"].ToString();
+                }
+
+                string tempFolderPath = Path.Combine(
+                    Server.MapPath("~/Uploads/Temp"),
+                    tempFolderName);
+
+                Response.Clear();
+                Response.ContentType = "application/json";
+
+                List<string> files = new List<string>();
+
+                if (Directory.Exists(tempFolderPath))
+                {
+                    foreach (string file in Directory.GetFiles(tempFolderPath))
+                    {
+                        files.Add(Path.GetFileName(file));
+                    }
+                }
+
+                JavaScriptSerializer js = new JavaScriptSerializer();
+
+                Response.Write(js.Serialize(files));
+
+                Response.End();
+
+                return;
+            }
+            // ==========================================
+            // REMOVE TEMP FILE
+            // ==========================================
+
+            if (Request.QueryString["action"] == "removetempfile")
+            {
+                string fileName = Request.Form["filename"];
+
+                if (Session["EditSubTaskTempFolder"] != null)
+                {
+                    string tempFolderPath = Path.Combine(
+                        Server.MapPath("~/Uploads/Temp"),
+                        Session["EditSubTaskTempFolder"].ToString());
+
+                    string filePath = Path.Combine(tempFolderPath, fileName);
+
+                    if (File.Exists(filePath))
+                    {
+                        File.Delete(filePath);
+                    }
+                }
+
+                Response.Clear();
+                Response.Write("SUCCESS");
+                Response.End();
+                return;
+            }
+
             if (!IsPostBack)
             {
                 LoadTask();
+                LoadSubTaskUsers();
             }
         }
         catch (Exception ex)
@@ -42,8 +173,7 @@ public partial class Tasks_TaskDetail : Page
         }
     }
 
-    
-protected void rptNextStages_ItemCommand(
+    protected void rptNextStages_ItemCommand(
     object source,
     RepeaterCommandEventArgs e)
     {
@@ -130,7 +260,19 @@ ws.IsFinal,
 
 p.ProjectTitle,
 
+cr.CRNumber,
+pt.TaskNumber AS ParentTaskNumber,
+
 uCreated.FullName AS CreatedByName,
+
+
+ISNULL(
+(
+    SELECT SUM(HoursSpent)
+    FROM TimeLogs tl
+    WHERE tl.EntityType = 'Task'
+      AND tl.EntityID = t.TaskID
+),0) AS ActualHoursLogged,
 
 STUFF(
 (
@@ -154,6 +296,12 @@ ON t.CurrentStageID = ws.StageID
 
 LEFT JOIN Projects p
 ON t.ProjectID = p.ProjectID
+
+LEFT JOIN ChangeRequests cr
+ON t.CRID = cr.CRID
+
+LEFT JOIN Tasks pt
+ON t.ParentTaskID = pt.TaskID
 
 LEFT JOIN Users uCreated
 ON t.CreatedBy = uCreated.UserID
@@ -179,6 +327,8 @@ DatabaseHelper.Param("@id", _taskId)
         }
 
         DataRow r = dt.Rows[0];
+        ViewState["IsSubTaskManager"] = IsSubTaskManager();
+
 
         // Header
         litTaskNumber.Text = r["TaskNumber"].ToString();
@@ -192,6 +342,40 @@ DatabaseHelper.Param("@id", _taskId)
             : "<em>No description</em>";
 
         // Basic info
+        string workItemType =
+     r["WorkItemType"] != DBNull.Value
+         ? r["WorkItemType"].ToString()
+         : "Task";
+        switch (workItemType)
+        {
+            case "Bug":
+                litWorkItemBadge.Text =
+     "<span class='badge bg-danger'>" +
+
+     "<i class='fas fa-bug me-1'></i>BUG" +
+     "</span>";
+                break;
+
+            case "Issue":
+                litWorkItemBadge.Text =
+            "<span class='badge bg-warning text-dark'><i class='fas fa-exclamation-circle me-1'></i>ISSUE</span>";
+                break;
+
+            case "Enhancement":
+                litWorkItemBadge.Text =
+                   "<span class='badge bg-success'><i class='fas fa-magic me-1'></i>ENHANCEMENT</span>";
+                break;
+
+            default:
+                litWorkItemBadge.Text =
+                    "<span class='badge bg-primary'><i class='fas fa-tasks me-1'></i>TASK</span>";
+                break;
+        }
+
+        // Work Item
+        litWorkItemType.Text = workItemType;
+
+        // Task Category
         litTaskType.Text = r["TaskType"].ToString();
 
         litAssignee.Text =
@@ -216,6 +400,26 @@ DatabaseHelper.Param("@id", _taskId)
                 .ToString("dd-MMM-yyyy")
             : "-";
 
+        // Origin (Change Request)
+        // Origin
+        if (r["CRNumber"] != DBNull.Value)
+        {
+            lnkOrigin.Text = r["CRNumber"].ToString();
+            lnkOrigin.NavigateUrl =
+                "/Projects/CRDetail.aspx?id=" + r["CRID"].ToString();
+        }
+        else if (r["ParentTaskNumber"] != DBNull.Value)
+        {
+            lnkOrigin.Text = r["ParentTaskNumber"].ToString();
+            lnkOrigin.NavigateUrl =
+                "/Tasks/TaskDetail.aspx?id=" + r["ParentTaskID"].ToString();
+        }
+        else
+        {
+            lnkOrigin.Text = "-";
+            lnkOrigin.NavigateUrl = "";
+        }
+
         litCreatedDate.Text =
             r["CreatedOn"] != DBNull.Value
             ? Convert.ToDateTime(r["CreatedOn"])
@@ -229,9 +433,7 @@ DatabaseHelper.Param("@id", _taskId)
             : "0h";
 
         litActualHours.Text =
-            r["ActualHours"] != DBNull.Value
-            ? r["ActualHours"].ToString() + "h"
-            : "0h";
+   Convert.ToDecimal(r["ActualHoursLogged"]).ToString("0.##") + "h";
 
         // Created by
         litCreatedBy.Text =
@@ -312,13 +514,14 @@ DatabaseHelper.Param("@id", _taskId)
     {
         DataTable dt = DatabaseHelper.ExecuteDataTable(
         @"SELECT
-        OriginalFileName,
-        FilePath,
-        UploadedOn
-      FROM TaskDocuments
-      WHERE TaskID = @TaskID
-      AND IsActive = 1
-      ORDER BY UploadedOn DESC",
+    OriginalFileName,
+    StoredFileName,
+    FilePath,
+    UploadedOn
+FROM TaskDocuments
+WHERE TaskID = @TaskID
+AND IsActive = 1
+ORDER BY UploadedOn DESC",
         new List<System.Data.SqlClient.SqlParameter>
         {
         DatabaseHelper.Param("@TaskID", _taskId)
@@ -330,18 +533,29 @@ DatabaseHelper.Param("@id", _taskId)
     private void LoadBugs()
     {
         string sql = @"
+        SELECT
+    t.TaskID AS BugTaskID,
+    t.TaskNumber AS BugNumber,
+    tb.BugTitle,
+    tb.Priority,
+    u.FullName AS AssignedTo,
+    t.DueDate,
+    ws.StageName AS Status
 
-    SELECT
-        BugID,
-        BugTitle,
-        Priority,
-        Status
+FROM TaskBugs tb
 
-    FROM TaskBugs
+INNER JOIN Tasks t
+    ON tb.BugTaskID = t.TaskID
 
-    WHERE TaskID = " + _taskId + @"
+LEFT JOIN Users u
+    ON tb.AssignedTo = u.UserID
 
-    ORDER BY BugID DESC";
+LEFT JOIN WorkflowStages ws
+    ON t.CurrentStageID = ws.StageID
+
+WHERE tb.TaskID = " + _taskId + @"
+
+ORDER BY tb.BugID DESC";
 
         DataTable dt =
             DatabaseHelper.ExecuteDataTable(sql);
@@ -492,6 +706,19 @@ DatabaseHelper.Param("@id", _taskId)
                         Convert.ToDateTime(r["DueDate"])
                         .ToString("yyyy-MM-dd");
                 }
+                // Load current assignee
+                if (r["AssignedTo"] != DBNull.Value)
+                {
+                    if (ddlEditAssignedTo.Items.FindByValue(r["AssignedTo"].ToString()) != null)
+                    {
+                        ddlEditAssignedTo.SelectedValue = r["AssignedTo"].ToString();
+                    }
+                }
+                // Permission: Only Admin or Main Task Assignee can reassign
+                bool canManage = ViewState["IsSubTaskManager"] != null &&
+                                 Convert.ToBoolean(ViewState["IsSubTaskManager"]);
+
+                ddlEditAssignedTo.Enabled = canManage;
             }
         }
     }
@@ -706,43 +933,135 @@ protected void btnUpdateSubTask_Click(
                 hfSubTaskID.Value);
 
         string sql = @"
-
-    UPDATE SubTasks
-
-    SET
-
-        SubTaskTitle = '" + txtEditSubTaskTitle.Text.Replace("'", "''") + @"',
-
-        Priority = '" + ddlEditPriority.SelectedValue + @"',
-Status = '" + ddlEditStatus.SelectedValue + @"',
-
-        DueDate = '" + txtEditDueDate.Text + @"'
-
-    WHERE SubTaskID = " + subTaskId;
+UPDATE SubTasks
+SET
+    SubTaskTitle = '" + txtEditSubTaskTitle.Text.Replace("'", "''") + @"',
+    Priority = '" + ddlEditPriority.SelectedValue + @"',
+    Status = '" + ddlEditStatus.SelectedValue + @"',
+    DueDate = '" + txtEditDueDate.Text + @"',
+    AssignedTo = " + ddlEditAssignedTo.SelectedValue + @"
+WHERE SubTaskID = " + subTaskId;
 
         DatabaseHelper.ExecuteNonQuery(sql);
+        // ==========================================
+        // ADD NEW DOCUMENTS
+        // ==========================================
+
+        if (fuEditSubTaskDocuments.HasFiles)
+        {
+            string subTaskFolder = Path.Combine(
+                Server.MapPath("~/Uploads/Tasks"),
+                "TASK" + _taskId,
+                "SubTasks",
+                "SUB" + subTaskId);
+
+            if (!Directory.Exists(subTaskFolder))
+            {
+                Directory.CreateDirectory(subTaskFolder);
+            }
+
+            foreach (HttpPostedFile postedFile in fuEditSubTaskDocuments.PostedFiles)
+            {
+                if (postedFile == null || postedFile.ContentLength == 0)
+                    continue;
+
+                string originalFileName = Path.GetFileName(postedFile.FileName);
+
+                string storedFileName = originalFileName;
+
+                string destination = Path.Combine(subTaskFolder, storedFileName);
+
+                // Prevent duplicate file names
+                if (File.Exists(destination))
+                {
+                    string extension = Path.GetExtension(originalFileName);
+
+                    storedFileName =
+                        Path.GetFileNameWithoutExtension(originalFileName)
+                        + "_"
+                        + DateTime.Now.ToString("yyyyMMddHHmmssfff")
+                        + extension;
+
+                    destination = Path.Combine(subTaskFolder, storedFileName);
+                }
+
+                postedFile.SaveAs(destination);
+
+                string relativePath =
+                    "Uploads/Tasks/TASK" + _taskId +
+                    "/SubTasks/SUB" + subTaskId +
+                    "/" + storedFileName;
+
+                DatabaseHelper.ExecuteNonQuery(
+                @"
+        INSERT INTO SubTaskDocuments
+        (
+            SubTaskID,
+            OriginalFileName,
+            StoredFileName,
+            FilePath,
+            UploadedBy,
+            UploadedOn,
+            IsActive
+        )
+        VALUES
+        (
+            @SubTaskID,
+            @OriginalFileName,
+            @StoredFileName,
+            @FilePath,
+            @UploadedBy,
+            GETDATE(),
+            1
+        )",
+                new List<SqlParameter>
+                {
+            DatabaseHelper.Param("@SubTaskID", subTaskId),
+            DatabaseHelper.Param("@OriginalFileName", originalFileName),
+            DatabaseHelper.Param("@StoredFileName", storedFileName),
+            DatabaseHelper.Param("@FilePath", relativePath),
+            DatabaseHelper.Param("@UploadedBy",
+                Convert.ToInt32(Session["UserID"]))
+                });
+            }
+
+            // Refresh document grid after upload
+            LoadSubTaskDocuments(subTaskId);
+        }
 
         pnlEditSubTask.Visible = false;
 
         LoadSubTasks();
     }
-   
 
-protected void btnAddBug_Click(
-    object sender,
-    EventArgs e)
+
+    protected void btnAddBug_Click(
+        object sender,
+        EventArgs e)
     {
         Response.Redirect(
-            "~/Tasks/TaskAddBug.aspx?taskid="
+            "~/Projects/AddBug.aspx?taskid="
             + _taskId);
     }
     protected void gvDocuments_RowCommand(object sender, GridViewCommandEventArgs e)
     {
         if (e.CommandName == "Download")
         {
-            string relativePath = e.CommandArgument.ToString();
+            string[] parts = e.CommandArgument.ToString().Split('|');
+
+            string relativePath = parts[0];
+            string originalFileName = parts[1];
+
+            // Remove leading "~/" if it already exists
+            if (relativePath.StartsWith("~/"))
+            {
+                relativePath = relativePath.Substring(2);
+            }
 
             string physicalPath = Server.MapPath("~/" + relativePath);
+            lblMessage.Visible = true;
+            lblMessage.CssClass = "alert alert-info d-block";
+            lblMessage.Text = physicalPath;
 
             if (!System.IO.File.Exists(physicalPath))
             {
@@ -759,8 +1078,9 @@ protected void btnAddBug_Click(
             Response.ClearHeaders();
 
             Response.ContentType = "application/octet-stream";
-            Response.AddHeader("Content-Disposition",
-                "attachment; filename=\"" + file.Name + "\"");
+            Response.AddHeader(
+    "Content-Disposition",
+    "attachment; filename=\"" + originalFileName + "\"");
             Response.AddHeader("Content-Length", file.Length.ToString());
 
             Response.TransmitFile(file.FullName);
@@ -834,6 +1154,46 @@ protected void btnAddBug_Click(
             }
         }
 
+    }
+    private void LoadSubTaskUsers()
+    {
+        DataTable dt = DatabaseHelper.ExecuteDataTable(
+            @"SELECT
+            UserID,
+            FullName
+          FROM Users
+          WHERE IsActive = 1
+          ORDER BY FullName");
+
+        ddlEditAssignedTo.DataSource = dt;
+        ddlEditAssignedTo.DataTextField = "FullName";
+        ddlEditAssignedTo.DataValueField = "UserID";
+        ddlEditAssignedTo.DataBind();
+    }
+    private bool IsSubTaskManager()
+    {
+        int userId = Convert.ToInt32(Session["UserID"]);
+
+        // Admin
+        if (userId == 1)
+            return true;
+
+        string sql = @"
+SELECT COUNT(*)
+FROM TaskAssignments
+WHERE TaskID = @TaskID
+AND UserID = @UserID";
+
+        int count = Convert.ToInt32(
+            DatabaseHelper.ExecuteScalar(
+                sql,
+                new List<SqlParameter>
+                {
+                DatabaseHelper.Param("@TaskID", _taskId),
+                DatabaseHelper.Param("@UserID", userId)
+                }));
+
+        return count > 0;
     }
 
 }
